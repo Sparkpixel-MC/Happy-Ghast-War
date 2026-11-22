@@ -149,6 +149,9 @@ public class Arena extends BukkitRunnable {
     /** 本局已广播过"开采中立矿脉"的队伍：每队每局只广播一次，防刷屏 */
     public final Set<Teams> neutralMiningAnnounced = EnumSet.noneOf(Teams.class);
 
+    /** 本局玩家主动放置的方块坐标：这些方块不属于地图，可正常挖掘并按原版掉落 */
+    public final Set<Location> playerPlacedBlocks = new HashSet<>();
+
     public List<Location> rawBlocks = new ArrayList<>();
 
     public AlloyMaker alloyMaker;
@@ -839,6 +842,7 @@ public class Arena extends BukkitRunnable {
         // 重置统计（每局独立）
         statistics.cleanup();
         neutralMiningAnnounced.clear();
+        playerPlacedBlocks.clear();
 
         // 防御：异常重开时上一次对局的乐魂实体可能仍残留，先全部移除，
         // 避免旧炉子/旧乐魂堆进新对局
@@ -1278,6 +1282,7 @@ public class Arena extends BukkitRunnable {
         gameScoreboard.init();
         resources.clear();
         neutralMiningAnnounced.clear();
+        playerPlacedBlocks.clear();
         upgradeGUI = new UpgradeGUI(ghastWar,this);
         ghastWar.getLogger().info("Game reset successful: "+name);
         status = GameStatus.WAIT;

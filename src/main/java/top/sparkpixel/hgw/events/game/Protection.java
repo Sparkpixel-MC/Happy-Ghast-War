@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -153,6 +154,16 @@ public class Protection implements Listener {
         if (arena.status != Arena.GameStatus.PLAYING){
             e.setCancelled(true);
         }
+    }
+
+    // 告示牌不可被编辑：潜行右键打开的编辑界面在确认时触发 SignChangeEvent，
+    // 取消即还原原文（悬挂式告示牌同受保护）；搭建地图时 /gw disable 后不受影响
+    @EventHandler(ignoreCancelled = true)
+    public void signEdit(SignChangeEvent e){
+        if (!HappyGhastWar.arenas.containsKey(e.getBlock().getWorld().getName())) return;
+        Arena arena = HappyGhastWar.arenas.get(e.getBlock().getWorld().getName());
+        if (!arena.isEnable()) return;
+        e.setCancelled(true);
     }
 
     @EventHandler

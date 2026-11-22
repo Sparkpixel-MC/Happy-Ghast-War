@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
 import top.sparkpixel.hgw.game.team.Team;
 
@@ -59,6 +60,21 @@ public class Resource implements Listener {
         }
     }
 
+    /**
+     * 记录本局玩家主动放置的方块：这些方块不属于地图结构，
+     * 破坏时走原版挖掘与原版掉落（见 destroy），防止地图资源机制误伤
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void place(BlockPlaceEvent e){
+        if (!HappyGhastWar.arenas.containsKey(e.getBlock().getWorld().getName())) return;
+        Arena arena = HappyGhastWar.arenas.get(e.getBlock().getWorld().getName());
+        if (!arena.isEnable()) return;
+        // 仅对局内（PLAYING）的放置需要区分：局外放置由 Protection 取消，
+        // 而创造模式搭建的地图方块必须保持"地图方块"身份
+        if (arena.status != Arena.GameStatus.PLAYING) return;
+        arena.playerPlacedBlocks.add(e.getBlock().getLocation());
+    }
+
     @EventHandler
     public void destroy(BlockBreakEvent e){
         if (!HappyGhastWar.arenas.containsKey(e.getBlock().getWorld().getName())) return;
@@ -74,6 +90,10 @@ public class Resource implements Listener {
 
         // 非游戏中：破坏由 Protection 取消（生存模式），资源逻辑不介入
         if (arena.status != Arena.GameStatus.PLAYING) return;
+
+        // 玩家本局主动放置的方块：不属于地图，放行原版破坏与原版掉落
+        // （remove 同时清掉记录，防止集合无限增长）
+        if (arena.playerPlacedBlocks.remove(block.getLocation())) return;
 
         // ---------------------------------------------------------------
         // 资源分区（全自动，无需手动绑定）：
