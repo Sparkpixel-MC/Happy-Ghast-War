@@ -1,9 +1,6 @@
 package top.sparkpixel.hgw.arena;
 
 import top.sparkpixel.hgw.HappyGhastWar;
-import top.sparkpixel.hgw.game.party.Party;
-import top.sparkpixel.hgw.game.party.PartyManager;
-import top.sparkpixel.hgw.game.team.TeamDivider;
 import top.sparkpixel.hgw.util.SoundUtil;
 import top.sparkpixel.hgw.util.Text;
 import org.bukkit.Bukkit;
@@ -34,27 +31,23 @@ public class ArenaSelector implements Listener {
     }
 
     public void openSelector(Player player) {
-        // 获取所有可用的竞技场
+        // Get all available arenas
         List<Arena> availableArenas = getAvailableArenas();
 
-        // 计算GUI大小 (每行9个，最多6行)
+        // Calculate GUI size (9 per row, at most 6 rows)
         int rows = Math.max(1, (int) Math.ceil(availableArenas.size() / 9.0));
         int size = Math.min(rows * 9, 54);
 
-        // 创建 GUI
-        Inventory gui = Bukkit.createInventory(
-                null,
-                size,
-                Text.legacy("<gold><bold>选择游戏 <gray>(点击加入)")
-        );
+        // Create GUI
+        Inventory gui = Bukkit.createInventory(null, size, Text.mm("<gold><bold>选择游戏 <gray>(点击加入)"));
 
-        // 添加竞技场物品
+        // Add arena items
         for (int i = 0; i < Math.min(availableArenas.size(), size); i++) {
             Arena arena = availableArenas.get(i);
             gui.setItem(i, createArenaItem(arena));
         }
 
-        // 如果还有空间，添加刷新物品
+        // If there is space left, add the refresh item
         if (size > availableArenas.size()) {
             ItemStack refreshItem = new ItemStack(Material.COMPASS);
             ItemMeta meta = refreshItem.getItemMeta();
@@ -66,28 +59,31 @@ public class ArenaSelector implements Listener {
             gui.setItem(size - 1, refreshItem);
         }
 
-        // 打开GUI
+        // Open GUI
         player.openInventory(gui);
         openInventories.put(player.getUniqueId(), gui);
 
-        // 启动刷新任务
+        // Start the refresh task
         startRefreshTask(player);
     }
 
 
     private List<Arena> getAvailableArenas() {
-        // 这里需要根据你的HappyGhastWar类结构来获取竞技场
+        // Here we need to retrieve arenas based on your HappyGhastWar class structure
         return HappyGhastWar.getArenas().values().stream()
-                .filter(Arena::isEnable) // 启用状态
-                .filter(arena -> arena.status != Arena.GameStatus.PLAYING) // 等待状态
-                .filter(ArenaSelector::isSetupComplete) // 配置完整（等待点/出生点等已设置）
-                .filter(arena -> arena.getPlayers().size() <
-                        arena.getArenaConfig().getTeamCount() * arena.getArenaConfig().getTeamSize()) // 未满员
-                .sorted(Comparator.comparingInt(a -> a.getPlayers().size())) // 按玩家人数排序
+                .filter(Arena::isEnable) // Enabled state
+                .filter(arena -> arena.status != Arena.GameStatus.PLAYING
+                        && arena.status != Arena.GameStatus.ENDING
+                        && arena.status != Arena.GameStatus.STARTING
+                        && arena.status != Arena.GameStatus.PROCESSING
+                        && arena.status != Arena.GameStatus.ERROR) // Joinable state
+                .filter(ArenaSelector::isSetupComplete) // Config complete (waiting point/spawn points etc. set)
+                .filter(arena -> arena.getPlayers().size() < arena.getCapacity()) // Not full
+                .sorted(Comparator.comparingInt(a -> -a.getPlayers().size())) // Most players first (fill up preferentially)
                 .collect(java.util.stream.Collectors.toList());
     }
 
-    /** 场地配置是否完整 */
+    /** Whether the arena config is complete */
     private static boolean isSetupComplete(Arena arena) {
         try {
             return arena.getArenaConfig().isSetupComplete();
@@ -99,12 +95,12 @@ public class ArenaSelector implements Listener {
     private ItemStack createArenaItem(Arena arena) {
         ItemStack item = new ItemStack(Material.GRASS_BLOCK);
 
-        // 根据玩家人数选择不同的材质
+        // Choose different materials based on player count
         int playerCount = arena.getPlayers().size();
-        int maxPlayers = arena.getArenaConfig().getTeamCount() * arena.getArenaConfig().getTeamSize();
-        double fillPercentage = (double) playerCount / maxPlayers;
+        int maxPlayers = arena.getCapacity();
+        double fillPercentage = maxPlayers == 0 ? 0 : (double) playerCount / maxPlayers;
 
-        // 根据填充率选择材质颜色
+        // Choose material color based on fill percentage
         if (fillPercentage >= 0.75) {
             item = item.withType(Material.RED_CONCRETE);
         } else if (fillPercentage >= 0.5) {
@@ -117,7 +113,7 @@ public class ArenaSelector implements Listener {
 
         ItemMeta meta = item.getItemMeta();
 
-        // 设置显示名称
+        // Set display name
         String statusColor = (fillPercentage >= 0.75) ?
                 "<red>" : (fillPercentage >= 0.5) ?
                 "<yellow>" : "<green>";
@@ -125,7 +121,7 @@ public class ArenaSelector implements Listener {
         meta.displayName(Text.mm("<gold>" + arena.getName() +
                 statusColor + " [" + playerCount + "/" + maxPlayers + "]"));
 
-        // 设置Lore
+        // Set lore
         List<String> lore = new ArrayList<>();
         lore.add("<gray>状态: " + getStatusText(arena, fillPercentage));
         lore.add("<gray>队伍数: " + "<white>" + arena.getArenaConfig().getTeamCount());
@@ -141,11 +137,11 @@ public class ArenaSelector implements Listener {
 
     private String getStatusText(Arena arena, double fillPercentage) {
         int playerCount = arena.getPlayers().size();
-        int maxPlayers = arena.getArenaConfig().getTeamCount() * arena.getArenaConfig().getTeamSize();
+        int maxPlayers = arena.getCapacity();
 
         if (playerCount == 0) {
             return "<green>等待玩家";
-        } else if (playerCount < maxPlayers / 2) {
+        } else if (maxPlayers > 0 && playerCount < maxPlayers / 2) {
             return "<yellow>等待更多玩家";
         } else if (playerCount < maxPlayers) {
             return "<gold>即将开始";
@@ -155,31 +151,31 @@ public class ArenaSelector implements Listener {
     }
 
     private void startRefreshTask(Player player) {
-        // 取消之前的任务
-        if (refreshTasks.containsKey(player.getUniqueId())) {
-            Bukkit.getScheduler().cancelTask(refreshTasks.get(player.getUniqueId()));
-        }
+        // Cancel the previous task
+        stopRefresh(player.getUniqueId());
 
-        // 创建新任务（必须主线程：gui.clear/setItem 与 ItemStack 构建均非线程安全）
+        // Create a new task (must be on the main thread: gui.clear/setItem and ItemStack construction are not thread-safe)
         int taskId = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!player.isOnline() || !openInventories.containsKey(player.getUniqueId())) {
+                // GUI closed or player offline: the task does not need to keep running (previously it just returned empty each time until the quit event)
+                stopRefresh(player.getUniqueId());
                 return;
             }
 
-            // 刷新GUI
+            // Refresh GUI
             Inventory gui = openInventories.get(player.getUniqueId());
             List<Arena> arenas = getAvailableArenas();
 
-            // 清除旧物品
+            // Clear old items
             gui.clear();
 
-            // 添加新物品
+            // Add new items
             for (int i = 0; i < Math.min(arenas.size(), gui.getSize() - 1); i++) {
                 Arena arena = arenas.get(i);
                 gui.setItem(i, createArenaItem(arena));
             }
 
-            // 添加刷新按钮
+            // Add refresh button
             ItemStack refreshItem = new ItemStack(Material.COMPASS);
             ItemMeta meta = refreshItem.getItemMeta();
             meta.displayName(Text.mm("<yellow>刷新列表"));
@@ -201,7 +197,7 @@ public class ArenaSelector implements Listener {
         Player player = (Player) event.getWhoClicked();
         UUID playerId = player.getUniqueId();
 
-        // 检查是否是我们的GUI
+        // Check whether this is our GUI
         if (!openInventories.containsKey(playerId) ||
                 !event.getInventory().equals(openInventories.get(playerId))) {
             return;
@@ -215,29 +211,29 @@ public class ArenaSelector implements Listener {
 
         ItemStack clicked = event.getCurrentItem();
 
-        // 处理刷新按钮
+        // Handle the refresh button
         if (clicked.getType() == Material.COMPASS &&
                 clicked.hasItemMeta() &&
-                clicked.getItemMeta().getDisplayName().contains("刷新列表")) {
+                Text.plain(clicked.getItemMeta().displayName()).contains("刷新列表")) {
 
-            // 刷新GUI
+            // Refresh GUI
             openInventories.remove(playerId);
             openSelector(player);
             SoundUtil.play(player, "gui-click", org.bukkit.Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
             return;
         }
 
-        // 处理竞技场物品
+        // Handle arena items
         if (clicked.hasItemMeta() && clicked.getItemMeta().hasDisplayName()) {
             String displayName = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                     .serialize(clicked.getItemMeta().displayName());
 
-            //提取竞技场名称 (格式为 "竞技场名称 [x/y]")
-            //注意：由于名称可能包含空格，我们按 " [" 分割，取第一部分
+            // Extract the arena name (format: "Arena Name [x/y]")
+            // Note: because the name may contain spaces, split on " [" and take the first part
             if (displayName.contains(" [")) {
                 String arenaName = displayName.split(" \\[")[0];
 
-                // 找到对应的竞技场
+                // Find the corresponding arena
                 Optional<Arena> arenaOpt = HappyGhastWar.getArenas().values().stream()
                         .filter(a -> a.getName().equals(arenaName))
                         .findFirst();
@@ -245,104 +241,25 @@ public class ArenaSelector implements Listener {
                 if (arenaOpt.isPresent()) {
                     Arena arena = arenaOpt.get();
 
-                    // 检查是否满足加入条件
-                    if (!arena.isEnable()) {
-                        Text.send(player, "<red>该游戏已禁用!");
-                        return;
-                    }
-
-                    // 配置完整性兜底校验（GUI 可能是旧缓存）：缺等待点等配置时禁止加入
-                    if (!isSetupComplete(arena)) {
-                        Text.send(player, "<red>场地 [" + arenaName + "] 配置不完整，无法加入，缺少：");
-                        for (String item : arena.getArenaConfig().getMissingSetup()) {
-                            Text.send(player, "<gray> - " + item);
-                        }
-                        return;
-                    }
-
-                    if (arena.status == Arena.GameStatus.PLAYING) {
-                        Text.send(player, "<red>游戏已开始，无法加入!");
-                        return;
-                    }
-
-                    if (arena.getPlayers().contains(player)) {
-                        Text.send(player, "<red>你已在此游戏中!");
-                        return;
-                    }
-
-                    // 检查是否满员
-                    int maxPlayers = arena.getArenaConfig().getTeamCount() * arena.getArenaConfig().getTeamSize();
-                    if (arena.getPlayers().size() >= maxPlayers) {
-                        Text.send(player, "<red>游戏已满员!");
-                        return;
-                    }
-
-                    // 加入游戏
+                    // Validation of disabled / incomplete config / already started / already in game / full is all handled uniformly by JoinService (audit H-12:
+                    // previously the GUI and command paths had inconsistent capacity rules, and the GUI also bypassed waiting-world assignment).
+                    // Here we only handle the GUI's own closing and prompts.
                     player.closeInventory();
-
-                    Party party = HappyGhastWar.getInstance().getPartyManager().getParty(player);
-                    PartyManager partyManager = HappyGhastWar.getInstance().getPartyManager();
-
-                    if (party != null && party.isLeader(player)) {
-                        List<Player> partyMembers = party.getOnlineMembers();
-                        int partySize = partyMembers.size();
-
-                        //检查Party人数是否超过队伍最大人数
-                        if (partySize > arena.getArenaConfig().getTeamSize()) {
-                            Text.send(player, HappyGhastWar.language.getContent("game.party-too-large")
-                                    .replace("{0}", String.valueOf(partySize))
-                                    .replace("{1}", String.valueOf(arena.getArenaConfig().getTeamSize())));
-                            return;
-                        }
-
-                        //检查Party成员是否都可以加入
-                        for (Player member : partyMembers) {
-                            if (arena.getPlayers().contains(member)) {
-                                Text.send(player, "<red>" + member.getName() + " 已经在游戏中!");
-                                return;
-                            }
-                        }
-
-                        //检查加入Party后是否还能保证每个队伍都有玩家
-                        List<Player> allPlayersAfterJoin = new ArrayList<>(arena.getPlayers());
-                        allPlayersAfterJoin.addAll(partyMembers);
-
-                        if (allPlayersAfterJoin.size() >= arena.getArenaConfig().getTeamCount()){
-                            if (!TeamDivider.canStartCountdown(allPlayersAfterJoin, arena.getArenaConfig().getTeamCount(), partyManager)) {
-                                if (arena.getPlayers().isEmpty()){
-                                    Text.send(player, HappyGhastWar.language.getContent("game.party-not-enough-space"));
-                                    return;
-                                }
-                            }
-                        }
-
-                        for (Player member : partyMembers) {
-                            member.teleport(arena.getArenaConfig().getWait());
-                            arena.internalAddPlayer(member);
-                        }
-                    } else {
-                        List<Player> allPlayersAfterJoin = new ArrayList<>(arena.getPlayers());
-                        allPlayersAfterJoin.add(player);
-
-                        if (party != null && !party.isLeader(player)) {
-                            if (!arena.getPlayers().contains(party.getLeader())) {
-                                Text.send(player, "<red>请等待队长 " + party.getLeader().getName() + " 先加入游戏!");
-                                return;
-                            }
-                        }
-                        player.teleport(arena.getArenaConfig().getWait());
-                        arena.internalAddPlayer(player);
+                    top.sparkpixel.hgw.schedule.JoinService.Result result =
+                            plugin.getJoinService().joinArena(player, arena.getWorldName());
+                    if (result != top.sparkpixel.hgw.schedule.JoinService.Result.JOINED
+                            && result != top.sparkpixel.hgw.schedule.JoinService.Result.ALREADY) {
+                        openInventories.remove(playerId);
+                        stopRefresh(playerId);
+                        return;
                     }
 
                     Text.send(player, "<green>已加入游戏: <gold>" + arenaName);
                     SoundUtil.play(player, "arena-join", org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 
-                    // 从列表中移除
+                    // Remove from the list
                     openInventories.remove(playerId);
-                    if (refreshTasks.containsKey(playerId)) {
-                        Bukkit.getScheduler().cancelTask(refreshTasks.get(playerId));
-                        refreshTasks.remove(playerId);
-                    }
+                    stopRefresh(playerId);
                 }
             }
         }
@@ -358,11 +275,8 @@ public class ArenaSelector implements Listener {
         if (openInventories.containsKey(playerId)) {
             openInventories.remove(playerId);
 
-            // 取消刷新任务
-            if (refreshTasks.containsKey(playerId)) {
-                Bukkit.getScheduler().cancelTask(refreshTasks.get(playerId));
-                refreshTasks.remove(playerId);
-            }
+            // Cancel the refresh task
+            stopRefresh(playerId);
         }
     }
 
@@ -371,14 +285,19 @@ public class ArenaSelector implements Listener {
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
 
-        // 清理资源
+        // Clean up resources
         if (openInventories.containsKey(playerId)) {
             openInventories.remove(playerId);
         }
 
-        if (refreshTasks.containsKey(playerId)) {
-            Bukkit.getScheduler().cancelTask(refreshTasks.get(playerId));
-            refreshTasks.remove(playerId);
+        stopRefresh(playerId);
+    }
+
+    /** Cancel and remove the refresh task for a player's GUI */
+    private void stopRefresh(UUID playerId) {
+        Integer taskId = refreshTasks.remove(playerId);
+        if (taskId != null) {
+            Bukkit.getScheduler().cancelTask(taskId);
         }
     }
 }

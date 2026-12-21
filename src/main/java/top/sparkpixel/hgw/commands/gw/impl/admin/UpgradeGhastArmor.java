@@ -9,7 +9,7 @@ import org.bukkit.entity.Player;
 import java.util.List;
 
 /**
- * /gw admin upgradeghastarmor - 升级当前骑乘的乐魂护甲
+ * /gw admin upgradeghastarmor - upgrade the armor of the ghast you are currently riding
  */
 public class UpgradeGhastArmor extends GWCommand {
 
@@ -26,7 +26,7 @@ public class UpgradeGhastArmor extends GWCommand {
             return;
         }
 
-        // 检查玩家是否骑乘乐魂
+        // Check whether the player is riding a ghast
         GameGhast gameGhast = null;
         for (GameGhast g : arena.getGhasts().values()) {
             if (g.getHappyGhast().getPassengers().contains(player)) {
@@ -40,7 +40,7 @@ public class UpgradeGhastArmor extends GWCommand {
             return;
         }
 
-        // 升级护甲
+        // Upgrade armor
         gameGhast.upgradeArmor(player);
     }
 }

@@ -1,31 +1,41 @@
 package top.sparkpixel.hgw.game.stats;
 
-import top.sparkpixel.hgw.HappyGhastWar;
-import top.sparkpixel.hgw.util.Text;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import top.sparkpixel.hgw.stats.GameResult;
+import top.sparkpixel.hgw.util.Text;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * 游戏统计系统（每场对局独立，开局清零）
+ * Game statistics system (independent per match, reset at match start).
+ * <p>
+ * Besides in-memory counters, it generates a {@link GameResult} at match end to be persisted by StatsService.
+ * Data for players who leave mid-match is kept until settlement (only marked as left early) and is no longer lost on disconnect.
  */
 public class GameStatistics {
 
-    private final HappyGhastWar ghastWar;
+    private final top.sparkpixel.hgw.HappyGhastWar ghastWar;
     private final Map<UUID, PlayerStats> playerStats = new HashMap<>();
     private final Map<UUID, Long> joinTimes = new HashMap<>();
+    private final Map<UUID, String> playerTeams = new HashMap<>();
+    private final Set<UUID> leftEarly = new HashSet<>();
+    private String gameId = "";
+    private long startTs;
 
-    public GameStatistics(HappyGhastWar ghastWar) {
+    public GameStatistics(top.sparkpixel.hgw.HappyGhastWar ghastWar) {
         this.ghastWar = ghastWar;
     }
 
     /**
-     * 玩家统计数据
+     * Player statistics
      */
     public static class PlayerStats {
         private int kills;
@@ -34,6 +44,9 @@ public class GameStatistics {
         private int airdropsCollected;
         private int resourcesMined;
         private int upgradesPerformed;
+        /** Number of upgrade templates applied to equipment (settlement display item in rule 3.5) */
+        private int templatesUsed;
+        private double ghastDamage;
         private long playTime;
 
         public PlayerStats() {
@@ -43,6 +56,8 @@ public class GameStatistics {
             this.airdropsCollected = 0;
             this.resourcesMined = 0;
             this.upgradesPerformed = 0;
+            this.templatesUsed = 0;
+            this.ghastDamage = 0;
             this.playTime = 0;
         }
 
@@ -94,6 +109,24 @@ public class GameStatistics {
             this.upgradesPerformed++;
         }
 
+        /** Number of upgrade templates applied to equipment this match */
+        public int getTemplatesUsed() {
+            return templatesUsed;
+        }
+
+        public void addTemplateUsed() {
+            this.templatesUsed++;
+        }
+
+        /** Cumulative damage dealt to enemy Ghasts */
+        public double getGhastDamage() {
+            return ghastDamage;
+        }
+
+        public void addGhastDamage(double damage) {
+            this.ghastDamage += Math.max(0, damage);
+        }
+
         public long getPlayTime() {
             return playTime;
         }
@@ -108,21 +141,51 @@ public class GameStatistics {
         }
     }
 
+    /** Match ID (written to the statistics record at settlement) */
+    public String getGameId() {
+        return gameId;
+    }
+
+    public long getStartTs() {
+        return startTs;
+    }
+
+    /** Start a match: reset counters and record the match ID and start time */
+    public void beginGame(String gameId, long startTs) {
+        playerStats.clear();
+        joinTimes.clear();
+        playerTeams.clear();
+        leftEarly.clear();
+        this.gameId = gameId == null || gameId.isBlank() ? "unknown" : gameId;
+        this.startTs = startTs > 0 ? startTs : System.currentTimeMillis();
+    }
+
     /**
-     * 获取玩家统计
+     * Get a player's statistics
      */
     public PlayerStats getPlayerStats(Player player) {
         UUID uuid = player.getUniqueId();
         return playerStats.computeIfAbsent(uuid, k -> new PlayerStats());
     }
 
-    /** 开局开始追踪一名玩家（记录入场时间用于计算游戏时长） */
-    public void startTracking(Player player) {
-        joinTimes.put(player.getUniqueId(), System.currentTimeMillis());
-        getPlayerStats(player);
+    /** Record the team a player belongs to (used to determine win/loss at settlement) */
+    public void recordTeam(Player player, String teamId) {
+        playerTeams.put(player.getUniqueId(), teamId);
     }
 
-    /** 结束追踪一名玩家（结算游戏时长） */
+    public String getTeamOf(Player player) {
+        return playerTeams.get(player.getUniqueId());
+    }
+
+    /** Start tracking a player at match start (records join time to compute play duration) */
+    public void startTracking(Player player) {
+        joinTimes.put(player.getUniqueId(), System.currentTimeMillis());
+        ghastWar.getPlayerNameCache().put(player.getUniqueId(), player.getName());
+        getPlayerStats(player);
+        leftEarly.remove(player.getUniqueId());
+    }
+
+    /** Stop tracking a player (settles play duration; statistics are kept until match settlement) */
     public void stopTracking(Player player) {
         UUID uuid = player.getUniqueId();
         Long join = joinTimes.remove(uuid);
@@ -132,8 +195,18 @@ public class GameStatistics {
         }
     }
 
+    /** Player left before the match ended: keep their data and mark it */
+    public void markLeftEarly(Player player) {
+        stopTracking(player);
+        leftEarly.add(player.getUniqueId());
+    }
+
+    public boolean hasLeftEarly(Player player) {
+        return leftEarly.contains(player.getUniqueId());
+    }
+
     /**
-     * 记录击杀
+     * Record a kill
      */
     public void recordKill(Player killer) {
         PlayerStats stats = getPlayerStats(killer);
@@ -141,7 +214,7 @@ public class GameStatistics {
     }
 
     /**
-     * 记录死亡
+     * Record a death
      */
     public void recordDeath(Player victim) {
         PlayerStats stats = getPlayerStats(victim);
@@ -149,7 +222,7 @@ public class GameStatistics {
     }
 
     /**
-     * 记录骑乘乐魂
+     * Record a Ghast ride
      */
     public void recordGhastRide(Player player) {
         PlayerStats stats = getPlayerStats(player);
@@ -157,7 +230,7 @@ public class GameStatistics {
     }
 
     /**
-     * 记录收集空投
+     * Record an airdrop collection
      */
     public void recordAirdropCollected(Player player) {
         PlayerStats stats = getPlayerStats(player);
@@ -165,7 +238,7 @@ public class GameStatistics {
     }
 
     /**
-     * 记录开采资源
+     * Record a resource mined
      */
     public void recordResourceMined(Player player) {
         PlayerStats stats = getPlayerStats(player);
@@ -173,15 +246,39 @@ public class GameStatistics {
     }
 
     /**
-     * 记录升级操作
+     * Record an upgrade
      */
     public void recordUpgradePerformed(Player player) {
         PlayerStats stats = getPlayerStats(player);
         stats.addUpgradePerformed();
     }
 
+    /** Record one template application (first binding at the forge / first harness binding) */
+    public void recordTemplateUsed(Player player) {
+        getPlayerStats(player).addTemplateUsed();
+    }
+
+    /** Statistics of all online players, sorted by overall performance (used by the settlement screen) */
+    public List<Map.Entry<Player, PlayerStats>> getAllStats() {
+        List<Map.Entry<Player, PlayerStats>> list = new ArrayList<>();
+        for (Map.Entry<UUID, PlayerStats> entry : playerStats.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null && player.isOnline()) {
+                list.add(new AbstractMap.SimpleEntry<>(player, entry.getValue()));
+            }
+        }
+        sortForDisplay(list);
+        return list;
+    }
+
+    /** Record damage dealt to Ghasts (settlement display item in rule 3.5) */
+    public void recordGhastDamage(Player player, double damage) {
+        PlayerStats stats = getPlayerStats(player);
+        stats.addGhastDamage(damage);
+    }
+
     /**
-     * 记录游戏时间
+     * Record play time
      */
     public void recordPlayTime(Player player, long minutes) {
         PlayerStats stats = getPlayerStats(player);
@@ -189,16 +286,21 @@ public class GameStatistics {
     }
 
     /**
-     * 按综合表现（击杀 > 采集 > 升级 > 空投）取前 n 名玩家统计
+     * Take the top n online players' statistics by overall performance (kills > mining > upgrades > airdrops)
      */
     public List<Map.Entry<Player, PlayerStats>> getTopStats(int n) {
         List<Map.Entry<Player, PlayerStats>> list = new ArrayList<>();
         for (Map.Entry<UUID, PlayerStats> entry : playerStats.entrySet()) {
-            Player player = org.bukkit.Bukkit.getPlayer(entry.getKey());
+            Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null && player.isOnline()) {
                 list.add(new AbstractMap.SimpleEntry<>(player, entry.getValue()));
             }
         }
+        sortForDisplay(list);
+        return list.subList(0, Math.min(n, list.size()));
+    }
+
+    private static void sortForDisplay(List<Map.Entry<Player, PlayerStats>> list) {
         list.sort((a, b) -> {
             PlayerStats sa = a.getValue();
             PlayerStats sb = b.getValue();
@@ -210,12 +312,60 @@ public class GameStatistics {
             if (byUpgrade != 0) return byUpgrade;
             return Integer.compare(sb.getAirdropsCollected(), sa.getAirdropsCollected());
         });
-        return list.subList(0, Math.min(n, list.size()));
     }
 
     /**
-     * 为指定玩家构建 MVP 头衔摘要（矿工大师/战神/乐魂守护者），
-     * 没有任何可展示数据时返回空串。
+     * Build the statistics record for a match.
+     *
+     * @param server          server name
+     * @param map             arena name
+     * @param winnerTeam      winner team ID; null for a draw / no winner
+     * @param eliminatedTeams teams eliminated before the end
+     * @param endReason       end reason
+     * @param override        when non-null (ABORTED), the whole match and all players uniformly use this win/loss value
+     */
+    public GameResult buildResult(String server, String map, String winnerTeam, Set<String> eliminatedTeams,
+                                  String endReason, GameResult.Outcome override) {
+        long endTs = System.currentTimeMillis();
+        List<GameResult.PlayerLine> lines = new ArrayList<>(playerStats.size());
+        for (Map.Entry<UUID, PlayerStats> entry : playerStats.entrySet()) {
+            UUID uuid = entry.getKey();
+            PlayerStats s = entry.getValue();
+            String team = playerTeams.getOrDefault(uuid, "");
+            Player online = Bukkit.getPlayer(uuid);
+            String name = online != null ? online.getName() : ghastWar.getPlayerNameCache().getOrDefault(uuid, "");
+            GameResult.Outcome outcome;
+            if (override != null) {
+                outcome = override;
+            } else if (winnerTeam == null) {
+                outcome = GameResult.Outcome.DRAW;
+            } else if (!team.isBlank() && team.equals(winnerTeam)) {
+                outcome = GameResult.Outcome.WIN;
+            } else if (leftEarly.contains(uuid)) {
+                outcome = GameResult.Outcome.QUIT;
+            } else if (!team.isBlank() && eliminatedTeams.contains(team)) {
+                outcome = GameResult.Outcome.ELIMINATED;
+            } else {
+                outcome = GameResult.Outcome.LOSE;
+            }
+            lines.add(new GameResult.PlayerLine(
+                    uuid, name == null ? "" : name, team,
+                    s.getKills(), s.getDeaths(), s.getGhastDamage(), s.getResourcesMined(), s.getUpgradesPerformed(),
+                    s.getAirdropsCollected(), s.getGhastRides(), s.getPlayTime() * 60, outcome));
+        }
+        GameResult.Outcome gameOutcome;
+        if (override != null) {
+            gameOutcome = override;
+        } else {
+            gameOutcome = winnerTeam == null ? GameResult.Outcome.DRAW : GameResult.Outcome.WIN;
+        }
+        return new GameResult(gameId, server, map, startTs, endTs, winnerTeam, gameOutcome,
+                endReason == null ? "" : endReason, lines);
+    }
+
+    /**
+     * Build an MVP title summary for the specified player (Master Miner / God of War / Ghast Guardian),
+     * returning an empty string when there is no data to display.
      */
     public String buildMvpSummary(Player viewer, List<Map.Entry<Player, PlayerStats>> statTop) {
         if (statTop.isEmpty()) return "";
@@ -229,6 +379,8 @@ public class GameStatistics {
         int maxMined = 0;
         int maxKills = 0;
         int maxUpgrades = 0;
+        double maxGhastDamage = 0;
+        Player bestGhastDamage = null;
         for (Map.Entry<Player, PlayerStats> entry : statTop) {
             PlayerStats s = entry.getValue();
             if (s.getResourcesMined() > maxMined) {
@@ -243,6 +395,10 @@ public class GameStatistics {
                 maxUpgrades = s.getUpgradesPerformed();
                 bestUpgrader = entry.getKey();
             }
+            if (s.getGhastDamage() > maxGhastDamage) {
+                maxGhastDamage = s.getGhastDamage();
+                bestGhastDamage = entry.getKey();
+            }
         }
 
         if (bestKiller != null && maxKills > 0) {
@@ -253,6 +409,10 @@ public class GameStatistics {
             sb.append("<aqua>⛏ 矿工大师: ").append("<white>").append(bestMiner.getName())
                     .append("<gray>").append(" (采集 ").append(maxMined).append(" 次)\n");
         }
+        if (bestGhastDamage != null && maxGhastDamage > 0) {
+            sb.append("<gold>⚔ 乐魂伤害: ").append("<white>").append(bestGhastDamage.getName())
+                    .append("<gray>").append(" (").append((int) maxGhastDamage).append(" 点)\n");
+        }
         if (bestUpgrader != null && maxUpgrades > 0) {
             sb.append("<light_purple>🛡 乐魂守护者: ").append("<white>").append(bestUpgrader.getName())
                     .append("<gray>").append(" (升级 ").append(maxUpgrades).append(" 次)");
@@ -262,7 +422,7 @@ public class GameStatistics {
     }
 
     /**
-     * 显示玩家统计
+     * Show a player's statistics
      */
     public void showPlayerStats(Player player) {
         PlayerStats stats = getPlayerStats(player);
@@ -272,6 +432,7 @@ public class GameStatistics {
         statsMessage.append("<yellow>击杀数: ").append("<white>").append(stats.getKills()).append("\n");
         statsMessage.append("<yellow>死亡数: ").append("<white>").append(stats.getDeaths()).append("\n");
         statsMessage.append("<yellow>K/D 比率: ").append("<white>").append(String.format("%.2f", stats.getKDRatio())).append("\n");
+        statsMessage.append("<yellow>乐魂伤害: ").append("<white>").append((int) stats.getGhastDamage()).append("\n");
         statsMessage.append("<yellow>骑乘乐魂数: ").append("<white>").append(stats.getGhastRides()).append("\n");
         statsMessage.append("<yellow>收集空投: ").append("<white>").append(stats.getAirdropsCollected()).append("\n");
         statsMessage.append("<yellow>开采资源: ").append("<white>").append(stats.getResourcesMined()).append("\n");
@@ -282,10 +443,14 @@ public class GameStatistics {
     }
 
     /**
-     * 清理统计数据
+     * Clear statistics data (called after the match ends and has been persisted)
      */
     public void cleanup() {
         playerStats.clear();
         joinTimes.clear();
+        playerTeams.clear();
+        leftEarly.clear();
+        gameId = "";
+        startTs = 0;
     }
 }

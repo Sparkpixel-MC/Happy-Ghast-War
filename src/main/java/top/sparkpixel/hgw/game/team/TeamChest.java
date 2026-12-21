@@ -20,17 +20,17 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class TeamChest implements Listener {
 
-    // 存储所有队伍的箱子数据
+    // Stores the chest data for all teams
     private final Map<Team, Inventory> teamChests = new ConcurrentHashMap<>();
 
-    // 存储打开中的GUI，便于清理
+    // Stores currently open GUIs for easier cleanup
     private final Map<UUID, Team> openInventories = new ConcurrentHashMap<>();
 
     public TeamChest() {
     }
 
     /**
-     * 带插件的构造器：自动注册事件监听器（推荐，Arena 使用此构造器）
+     * Constructor that takes a plugin: automatically registers the event listener (recommended; Arena uses this constructor)
      */
     public TeamChest(org.bukkit.plugin.java.JavaPlugin plugin) {
         if (plugin != null && plugin.isEnabled()) {
@@ -39,9 +39,9 @@ public class TeamChest implements Listener {
     }
 
     /**
-     * 获取或创建队伍的箱子
-     * @param team 队伍对象
-     * @return 队伍的箱子Inventory
+     * Get or create a team's chest
+     * @param team Team object
+     * @return The team's chest Inventory
      */
     public Inventory getTeamChest(Team team) {
         if (team == null) return null;
@@ -50,22 +50,18 @@ public class TeamChest implements Listener {
             return teamChests.get(team);
         }
 
-        // 创建新的团队箱子
-        Inventory inventory = Bukkit.createInventory(
-                new TeamChestHolder(team),
-                6 * 9,
-                Text.legacy("<gold>团队箱子 <gray>- <yellow>" + team.getTeams().getDisplayName())
-        );
+        // Create a new team chest
+        Inventory inventory = Bukkit.createInventory(new TeamChestHolder(team), 6 * 9, Text.mm("<gold>团队箱子 <gray>- <yellow>" + team.getTeams().getDisplayName()));
 
         teamChests.put(team, inventory);
         return inventory;
     }
 
     /**
-     * 为玩家打开团队箱子
-     * @param player 玩家
-     * @param team 玩家所在的队伍
-     * @return 是否成功打开
+     * Open the team chest for a player
+     * @param player The player
+     * @param team The team the player belongs to
+     * @return Whether the chest was opened successfully
      */
     public boolean openTeamChest(Player player, Team team) {
         if (team == null || !team.getPlayers().contains(player)) {
@@ -82,42 +78,13 @@ public class TeamChest implements Listener {
     }
 
     /**
-     * 装饰箱子界面（可选）
-     * @param inventory 箱子界面
-     */
-    private void decorateInventory(Inventory inventory) {
-        ItemStack border = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
-        org.bukkit.inventory.meta.ItemMeta meta = border.getItemMeta();
-        if (meta != null) {
-            meta.displayName(Text.mm("<gray> "));
-            border.setItemMeta(meta);
-        }
-
-        // 在四周添加边框
-        for (int i = 0; i < 9; i++) {
-            if (i < 54) inventory.setItem(i, border);
-        }
-
-        for (int i = 45; i < 54; i++) {
-            inventory.setItem(i, border);
-        }
-
-        for (int i = 9; i < 54; i += 9) {
-            inventory.setItem(i, border);
-            if (i + 8 < 54) {
-                inventory.setItem(i + 8, border);
-            }
-        }
-    }
-
-    /**
-     * 检查玩家是否有权限访问这个箱子
+     * Check whether the player has permission to access this chest
      */
     private boolean canAccessChest(Player player, Team team) {
         return team != null && team.getPlayers().contains(player);
     }
 
-    // 事件监听器部分
+    // Event listener section
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
@@ -126,12 +93,12 @@ public class TeamChest implements Listener {
         Player player = (Player) event.getWhoClicked();
         UUID playerId = player.getUniqueId();
 
-        // 检查是否点击的是团队箱子
+        // Check whether the clicked inventory is a team chest
         if (!openInventories.containsKey(playerId)) return;
 
         Team team = openInventories.get(playerId);
 
-        // 检查权限
+        // Check permissions
         if (!canAccessChest(player, team)) {
             event.setCancelled(true);
             player.closeInventory();
@@ -140,11 +107,11 @@ public class TeamChest implements Listener {
             return;
         }
 
-        // 防止玩家移动边框物品
+        // Prevent players from moving border items
         if (event.getCurrentItem() != null &&
                 event.getCurrentItem().getType() == Material.BLACK_STAINED_GLASS_PANE) {
             org.bukkit.inventory.meta.ItemMeta meta = event.getCurrentItem().getItemMeta();
-            if (meta != null && meta.getDisplayName().equals("§7 ")) {
+            if (meta != null && " ".equals(Text.plain(meta.displayName()))) {
                 event.setCancelled(true);
             }
         }
@@ -176,9 +143,9 @@ public class TeamChest implements Listener {
     }
 
     /**
-     * 获取指定队伍箱子的物品内容
-     * @param team 队伍对象
-     * @return 物品数组
+     * Get the item contents of the specified team's chest
+     * @param team Team object
+     * @return Item array
      */
     public ItemStack[] getTeamChestContents(Team team) {
         Inventory chest = teamChests.get(team);
@@ -187,9 +154,9 @@ public class TeamChest implements Listener {
     }
 
     /**
-     * 设置队伍箱子的物品内容
-     * @param team 队伍名称
-     * @param contents 物品数组
+     * Set the item contents of a team's chest
+     * @param team Team name
+     * @param contents Item array
      */
     public void setTeamChestContents(Team team, ItemStack[] contents) {
         Inventory chest = getTeamChest(
@@ -201,15 +168,15 @@ public class TeamChest implements Listener {
     }
 
     /**
-     * 删除队伍的箱子（当队伍解散时）
-     * @param team 队伍名称
-     * @return 是否成功删除
+     * Delete a team's chest (when a team is disbanded)
+     * @param team Team name
+     * @return Whether deletion succeeded
      */
     public boolean removeTeamChest(Team team) {
-        // 先保存数据
+        // Save the data first
         Inventory chest = teamChests.get(team);
 
-        // 关闭所有正在查看这个箱子的玩家
+        // Close all players currently viewing this chest
         for (Map.Entry<UUID, Team> entry : openInventories.entrySet()) {
             if (entry.getValue().equals(team)) {
                 Player player = Bukkit.getPlayer(entry.getKey());
@@ -223,8 +190,8 @@ public class TeamChest implements Listener {
     }
 
     /**
-     * 获取所有队伍箱子的映射
-     * @return 队伍名称 -> 箱子的映射
+     * Get the map of all team chests
+     * @return Map of team name -> chest
      */
     public Map<Team, Inventory> getAllTeamChests() {
         return new HashMap<>(teamChests);
@@ -254,6 +221,6 @@ class TeamChestHolder implements org.bukkit.inventory.InventoryHolder {
 
     @Override
     public Inventory getInventory() {
-        return null; // 这个Holder只用于标识，实际箱子由TeamChest管理
+        return null; // This holder is only used for identification; the actual chest is managed by TeamChest
     }
 }

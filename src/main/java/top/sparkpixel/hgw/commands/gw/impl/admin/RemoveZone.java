@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
 import java.util.List;
 
 /**
- * /gw admin removezone - 移除视线所指方块所在的中立资源据点
+ * /gw admin removezone - remove the neutral resource point containing the block you are looking at
  */
 public class RemoveZone extends GWCommand {
 

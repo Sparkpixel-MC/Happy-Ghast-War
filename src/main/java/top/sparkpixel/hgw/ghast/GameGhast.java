@@ -81,16 +81,27 @@ public class GameGhast {
         this.healthLevel = healthLevel;
     }
 
+    /** Maximum health (attribute MAX_HEALTH; replaces the deprecated Damageable#setMaxHealth) */
+    public static void setMaxHealth(org.bukkit.entity.LivingEntity entity, double value) {
+        var attribute = entity.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (attribute != null) {
+            attribute.setBaseValue(Math.max(1.0, value));
+        }
+    }
+
+    public static double maxHealthOf(org.bukkit.entity.LivingEntity entity) {
+        var attribute = entity.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        return attribute == null ? 20.0 : attribute.getBaseValue();
+    }
+
     public void addMaxHealth(double h){
         if (happyGhast == null) return;
-        double old = happyGhast.getMaxHealth();
-        happyGhast.setMaxHealth(old+h);
+        setMaxHealth(happyGhast, maxHealthOf(happyGhast) + h);
     }
 
     public void addHealth(double h){
         if (happyGhast == null) return;
-        double old = happyGhast.getHealth();
-        happyGhast.setHealth(old+h);
+        happyGhast.setHealth(Math.min(maxHealthOf(happyGhast), happyGhast.getHealth() + h));
     }
 
     public void useSkill(Player rider) {

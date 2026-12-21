@@ -12,7 +12,7 @@ public class TeamDivider {
 
     public static List<Team> dividePlayers(List<Player> players, int numberOfTeams, int minPlayersPerTeam,
                                            Scoreboard scoreboard, PartyManager partyManager) {
-        // 参数验证
+        // Parameter validation
         if (players == null || players.isEmpty()) {
             throw new IllegalArgumentException("玩家列表不能为空");
         }
@@ -35,7 +35,7 @@ public class TeamDivider {
             );
         }
 
-        // 检查队伍数量是否超过可用的队伍颜色
+        // Check whether the number of teams exceeds the available team colors
         Arena.Teams[] allTeams = Arena.Teams.values();
         if (numberOfTeams > allTeams.length) {
             throw new IllegalArgumentException(
@@ -43,7 +43,7 @@ public class TeamDivider {
             );
         }
 
-        // 创建队伍
+        // Create teams
         List<Team> teams = new ArrayList<>();
         for (int i = 0; i < numberOfTeams; i++) {
             Arena.Teams teamColor = allTeams[i];
@@ -51,11 +51,11 @@ public class TeamDivider {
             teams.add(team);
         }
 
-        // 1. 按Party分组处理
+        // 1. Group by party
         List<List<Player>> partyGroups = new ArrayList<>();
         Set<Player> processedPlayers = new HashSet<>();
 
-        // 收集所有Party
+        // Collect all parties
         if (partyManager != null) {
             for (Player player : players) {
                 if (processedPlayers.contains(player)) continue;
@@ -76,30 +76,30 @@ public class TeamDivider {
             }
         }
 
-        //添加未分组的玩家
+        // Add ungrouped players
         for (Player player : players) {
             if (!processedPlayers.contains(player)) {
                 partyGroups.add(Collections.singletonList(player));
             }
         }
 
-        //按人数排序（从大到小），先分配大的Party
+        // Sort by size (largest first) so larger parties are assigned first
         partyGroups.sort((g1, g2) -> Integer.compare(g2.size(), g1.size()));
 
-        //确保每队至少有minPlayersPerTeam人
-        //优先分配Party，保持Party成员在同一队
+        // Ensure each team has at least minPlayersPerTeam players
+        // Prioritize parties, keeping party members on the same team
         for (int round = 0; round < minPlayersPerTeam; round++) {
             for (int i = 0; i < numberOfTeams; i++) {
                 if (partyGroups.isEmpty()) break;
 
-                // 为这个队伍找到一个合适的Party/玩家
+                // Find a suitable party/player for this team
                 List<Player> bestGroup = null;
                 int bestGroupIndex = -1;
 
                 for (int j = 0; j < partyGroups.size(); j++) {
                     List<Player> group = partyGroups.get(j);
                     if (!group.isEmpty()) {
-                        // 检查这个队伍是否还有空间
+                        // Check whether this team still has room
                         if (teams.get(i).getSize() + group.size() <= getMaxTeamSize(players.size(), numberOfTeams)) {
                             bestGroup = group;
                             bestGroupIndex = j;
@@ -117,9 +117,9 @@ public class TeamDivider {
             }
         }
 
-        //分配剩余玩家
+        // Assign remaining players
         if (!partyGroups.isEmpty()) {
-            // 使用优先队列来平衡队伍人数
+            // Use a priority queue to balance team sizes
             PriorityQueue<Team> teamQueue = new PriorityQueue<>(
                     Comparator.comparingInt(Team::getSize)
             );
@@ -128,7 +128,7 @@ public class TeamDivider {
             for (List<Player> group : partyGroups) {
                 if (group.isEmpty()) continue;
 
-                // 尝试将整个Party分配到同一队
+                // Try to assign the whole party to the same team
                 boolean groupAssigned = false;
                 for (Team team : teams) {
                     if (team.getSize() + group.size() <= getMaxTeamSize(players.size(), numberOfTeams)) {
@@ -140,7 +140,7 @@ public class TeamDivider {
                     }
                 }
 
-                // 如果无法整组分配，则拆分分配到不同队伍
+                // If the group cannot be assigned as a whole, split it across different teams
                 if (!groupAssigned) {
                     for (Player player : group) {
                         Team smallestTeam = teamQueue.poll();
@@ -165,17 +165,17 @@ public class TeamDivider {
     public static boolean canStartCountdown(List<Player> players, int numberOfTeams, PartyManager partyManager) {
         int totalPlayers = players.size();
 
-        //总玩家数必须 >= 队伍数
+        // Total player count must be >= number of teams
         if (totalPlayers < numberOfTeams) {
             return false;
         }
 
-        //如果没有Party系统，直接通过
+        // If there is no party system, pass immediately
         if (partyManager == null) {
             return true;
         }
 
-        //统计独立玩家数量
+        // Count solo players
         int soloPlayers = 0;
         Set<Party> countedParties = new HashSet<>();
 
@@ -188,14 +188,14 @@ public class TeamDivider {
             }
         }
 
-        // 如果有足够的独立玩家，可以开始
+        // If there are enough solo players, the countdown can start
         if (soloPlayers >= numberOfTeams) {
             return true;
         }
 
-        // 如果没有独立玩家，只有Party
+        // If there are no solo players, only parties
         if (soloPlayers == 0) {
-            // 检查是否有多个Party
+            // Check whether there are multiple parties
             return countedParties.size() >= Math.min(2, numberOfTeams);
         }
 
@@ -203,15 +203,15 @@ public class TeamDivider {
     }
 
     /**
-     * 将玩家列表分配到指定数量的队伍中
-     * @param players 玩家列表
-     * @param numberOfTeams 队伍数量
-     * @param minPlayersPerTeam 每队最少人数
-     * @return 分配好的队伍列表
-     * @throws IllegalArgumentException 如果参数不合法
+     * Divide the player list into the specified number of teams
+     * @param players Player list
+     * @param numberOfTeams Number of teams
+     * @param minPlayersPerTeam Minimum players per team
+     * @return List of divided teams
+     * @throws IllegalArgumentException If the arguments are invalid
      */
     public static List<Team> dividePlayers(List<Player> players, int numberOfTeams, int minPlayersPerTeam, Scoreboard scoreboard) {
-        // 参数验证
+        // Parameter validation
         if (players == null || players.isEmpty()) {
             throw new IllegalArgumentException("玩家列表不能为空");
         }
@@ -234,7 +234,7 @@ public class TeamDivider {
             );
         }
 
-        //检查队伍数量是否超过可用的队伍颜色
+        // Check whether the number of teams exceeds the available team colors
         Arena.Teams[] allTeams = Arena.Teams.values();
         if (numberOfTeams > allTeams.length) {
             throw new IllegalArgumentException(
@@ -242,11 +242,11 @@ public class TeamDivider {
             );
         }
 
-        //打乱玩家列表以确保随机分配
+        // Shuffle the player list to ensure random assignment
         List<Player> shuffledPlayers = new ArrayList<>(players);
         Collections.shuffle(shuffledPlayers);
 
-        //创建队伍
+        // Create teams
         List<Team> teams = new ArrayList<>();
         for (int i = 0; i < numberOfTeams; i++) {
             Arena.Teams teamColor = allTeams[i];
@@ -254,7 +254,7 @@ public class TeamDivider {
             teams.add(team);
         }
 
-        //确保每队至少有minPlayersPerTeam人
+        // Ensure each team has at least minPlayersPerTeam players
         for (int round = 0; round < minPlayersPerTeam; round++) {
             for (int i = 0; i < numberOfTeams; i++) {
                 if (!shuffledPlayers.isEmpty()) {
@@ -264,18 +264,18 @@ public class TeamDivider {
             }
         }
 
-        //分配剩余玩家
+        // Assign remaining players
         if (!shuffledPlayers.isEmpty()) {
-            // 计算每队可以额外分配多少玩家
+            // Calculate how many additional players each team can receive
             int remainingPlayers = shuffledPlayers.size();
             int baseExtraPlayers = remainingPlayers / numberOfTeams;
-            int extraTeams = remainingPlayers % numberOfTeams; // 有些队伍会多一个人
+            int extraTeams = remainingPlayers % numberOfTeams; // Some teams will receive one extra player
 
-            // 先给每个队伍分配基础额外玩家
+            // First assign the base number of extra players to each team
             for (int i = 0; i < numberOfTeams; i++) {
                 int extraForThisTeam = baseExtraPlayers;
                 if (i < extraTeams) {
-                    extraForThisTeam++; // 前extraTeams个队伍多分配一个人
+                    extraForThisTeam++; // The first extraTeams teams receive one extra player
                 }
 
                 for (int j = 0; j < extraForThisTeam && !shuffledPlayers.isEmpty(); j++) {
@@ -289,20 +289,20 @@ public class TeamDivider {
     }
 
     /**
-     * 平衡分配玩家（尽量使每队人数相等）
-     * @param players 玩家列表
-     * @param numberOfTeams 队伍数量
-     * @return 分配好的队伍列表
+     * Distribute players evenly (try to keep team sizes equal)
+     * @param players Player list
+     * @param numberOfTeams Number of teams
+     * @return List of divided teams
      */
     public static List<Team> dividePlayersBalanced(List<Player> players, int numberOfTeams, Scoreboard scoreboard) {
         return dividePlayers(players, numberOfTeams, 0, scoreboard);
     }
 
     /**
-     * 根据玩家数量和期望的队伍大小自动计算队伍数量
-     * @param players 玩家列表
-     * @param targetTeamSize 期望的队伍大小
-     * @return 分配好的队伍列表
+     * Automatically calculate the number of teams from the player count and desired team size
+     * @param players Player list
+     * @param targetTeamSize Desired team size
+     * @return List of divided teams
      */
     public static List<Team> autoDividePlayers(List<Player> players, int targetTeamSize, Scoreboard scoreboard) {
         if (players == null || players.isEmpty()) {
@@ -316,22 +316,22 @@ public class TeamDivider {
         int totalPlayers = players.size();
         int numberOfTeams = (int) Math.ceil((double) totalPlayers / targetTeamSize);
 
-        // 确保不超过最大队伍数量
+        // Ensure the maximum number of teams is not exceeded
         Arena.Teams[] allTeams = Arena.Teams.values();
         if (numberOfTeams > allTeams.length) {
             numberOfTeams = allTeams.length;
         }
 
-        // 重新计算每队最少人数
+        // Recalculate the minimum players per team
         int minPlayersPerTeam = totalPlayers / numberOfTeams;
 
         return dividePlayers(players, numberOfTeams, minPlayersPerTeam, scoreboard);
     }
 
     /**
-     * 获取队伍统计信息
-     * @param teams 队伍列表
-     * @return 统计信息字符串
+     * Get team statistics
+     * @param teams Team list
+     * @return Statistics string
      */
     public static String getTeamStats(List<Team> teams) {
         if (teams == null || teams.isEmpty()) {
@@ -369,9 +369,9 @@ public class TeamDivider {
     }
 
     /**
-     * 获取队伍详细信息（包括玩家名称）
-     * @param teams 队伍列表
-     * @return 详细信息字符串
+     * Get detailed team information (including player names)
+     * @param teams Team list
+     * @return Details string
      */
     public static String getTeamDetails(List<Team> teams) {
         if (teams == null || teams.isEmpty()) {
@@ -402,10 +402,10 @@ public class TeamDivider {
     }
 
     /**
-     * 查找玩家所在的队伍
-     * @param teams 队伍列表
-     * @param player 要查找的玩家
-     * @return 玩家所在的队伍，如果没找到返回null
+     * Find the team a player belongs to
+     * @param teams Team list
+     * @param player The player to find
+     * @return The team the player is on, or null if not found
      */
     public static Team findPlayerTeam(List<Team> teams, Player player) {
         if (teams == null || player == null) return null;
@@ -419,9 +419,9 @@ public class TeamDivider {
     }
 
     /**
-     * 检查是否有队伍为空
-     * @param teams 队伍列表
-     * @return 如果有队伍没有玩家返回true，否则返回false
+     * Check whether any team is empty
+     * @param teams Team list
+     * @return Returns true if any team has no players, otherwise false
      */
     public static boolean hasEmptyTeams(List<Team> teams) {
         if (teams == null) return false;
@@ -435,20 +435,20 @@ public class TeamDivider {
     }
 
     /**
-     * 重新平衡队伍（调整玩家以使各队人数更均衡）
-     * @param teams 队伍列表
+     * Rebalance teams (adjust players so team sizes are more even)
+     * @param teams Team list
      */
     public static void rebalanceTeams(List<Team> teams) {
         if (teams == null || teams.size() <= 1) return;
 
-        // 收集所有玩家
+        // Collect all players
         List<Player> allPlayers = new ArrayList<>();
         for (Team team : teams) {
             allPlayers.addAll(team.getPlayers());
-            team.getPlayers().clear(); // 清空队伍
+            team.getPlayers().clear(); // Clear the team
         }
 
-        // 重新分配
+        // Reassign
         Collections.shuffle(allPlayers);
 
         int teamIndex = 0;
@@ -459,8 +459,8 @@ public class TeamDivider {
     }
 
     /**
-     * 根据队伍大小排序队伍（从小到大）
-     * @param teams 队伍列表
+     * Sort teams by size (ascending)
+     * @param teams Team list
      */
     public static void sortTeamsBySize(List<Team> teams) {
         if (teams == null) return;
@@ -468,8 +468,8 @@ public class TeamDivider {
     }
 
     /**
-     * 根据队伍大小排序队伍（从大到小）
-     * @param teams 队伍列表
+     * Sort teams by size (descending)
+     * @param teams Team list
      */
     public static void sortTeamsBySizeDesc(List<Team> teams) {
         if (teams == null) return;
@@ -477,9 +477,9 @@ public class TeamDivider {
     }
 
     /**
-     * 获取人数最多的队伍
-     * @param teams 队伍列表
-     * @return 人数最多的队伍，如果有多个返回第一个
+     * Get the team with the most players
+     * @param teams Team list
+     * @return The team with the most players; if there are multiple, returns the first
      */
     public static Team getLargestTeam(List<Team> teams) {
         if (teams == null || teams.isEmpty()) return null;
@@ -494,9 +494,9 @@ public class TeamDivider {
     }
 
     /**
-     * 获取人数最少的队伍
-     * @param teams 队伍列表
-     * @return 人数最少的队伍，如果有多个返回第一个
+     * Get the team with the fewest players
+     * @param teams Team list
+     * @return The team with the fewest players; if there are multiple, returns the first
      */
     public static Team getSmallestTeam(List<Team> teams) {
         if (teams == null || teams.isEmpty()) return null;
@@ -511,11 +511,11 @@ public class TeamDivider {
     }
 
     /**
-     * 移动玩家到另一个队伍
-     * @param fromTeam 原队伍
-     * @param toTeam 目标队伍
-     * @param player 要移动的玩家
-     * @return 如果移动成功返回true，否则返回false
+     * Move a player to another team
+     * @param fromTeam Source team
+     * @param toTeam Target team
+     * @param player The player to move
+     * @return Returns true if the move succeeded, otherwise false
      */
     public static boolean movePlayer(Team fromTeam, Team toTeam, Player player) {
         if (fromTeam == null || toTeam == null || player == null) return false;

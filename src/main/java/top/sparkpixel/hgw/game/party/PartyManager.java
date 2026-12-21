@@ -17,10 +17,10 @@ public class PartyManager {
     }
 
     /**
-     * 创建队伍
+     * Create a party
      */
     public Party createParty(Player leader) {
-        // 检查玩家是否已经在队伍中
+        // Check whether the player is already in a party
         if (hasParty(leader)) {
             return null;
         }
@@ -33,7 +33,7 @@ public class PartyManager {
     }
 
     /**
-     * 解散队伍
+     * Disband the party
      */
     public boolean disbandParty(Player leader) {
         Party party = getParty(leader);
@@ -41,7 +41,7 @@ public class PartyManager {
             return false;
         }
 
-        // 从所有映射中移除
+        // Remove from all mappings
         for (UUID memberId : party.getMembers().keySet()) {
             playerParties.remove(memberId);
         }
@@ -52,28 +52,28 @@ public class PartyManager {
     }
 
     /**
-     * 获取玩家的队伍
+     * Get the player's party
      */
     public Party getParty(Player player) {
         return playerParties.get(player.getUniqueId());
     }
 
     /**
-     * 通过ID获取队伍
+     * Get a party by ID
      */
     public Party getParty(UUID partyId) {
         return parties.get(partyId);
     }
 
     /**
-     * 检查玩家是否有队伍
+     * Check whether the player has a party
      */
     public boolean hasParty(Player player) {
         return playerParties.containsKey(player.getUniqueId());
     }
 
     /**
-     * 玩家离开队伍
+     * Player leaves the party
      */
     public boolean leaveParty(Player player) {
         Party party = getParty(player);
@@ -85,7 +85,7 @@ public class PartyManager {
         if (success) {
             playerParties.remove(player.getUniqueId());
 
-            // 如果队伍为空，清理队伍
+            // If the party is empty, clean up the party
             if (party.getMemberCount() == 0) {
                 parties.remove(party.getPartyId());
             }
@@ -95,7 +95,7 @@ public class PartyManager {
     }
 
     /**
-     * 踢出玩家
+     * Kick a player from the party
      */
     public boolean kickFromParty(Player kicker, String targetName) {
         Party party = getParty(kicker);
@@ -103,7 +103,7 @@ public class PartyManager {
             return false;
         }
 
-        // 先按名字在成员表中解析出被踢玩家的 UUID（kick 成功后该成员已不在 members 里）
+        // Resolve the kicked player's UUID from the member map by name first (after a successful kick the member is no longer in members)
         UUID targetId = null;
         for (UUID memberId : party.getMembers().keySet()) {
             Player member = org.bukkit.Bukkit.getPlayer(memberId);
@@ -122,14 +122,14 @@ public class PartyManager {
     }
 
     /**
-     * 获取所有队伍
+     * Get all parties
      */
     public Map<UUID, Party> getAllParties() {
         return new HashMap<>(parties);
     }
 
     /**
-     * 清理所有队伍（服务器关闭时）
+     * Clean up all parties (on server shutdown)
      */
     public void cleanupAll() {
         for (Party party : parties.values()) {

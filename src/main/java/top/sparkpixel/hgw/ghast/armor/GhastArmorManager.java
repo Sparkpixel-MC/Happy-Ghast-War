@@ -6,7 +6,6 @@ import top.sparkpixel.hgw.ghast.GameGhast;
 import top.sparkpixel.hgw.game.team.Team;
 import top.sparkpixel.hgw.util.SoundUtil;
 import top.sparkpixel.hgw.util.Text;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -14,13 +13,17 @@ import org.bukkit.Sound;
 import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
- * 乐魂护甲管理器
+ * HappyGhast armor manager
+ * <p>
+ * Lifecycle constraints: particle tasks are registered in the arena's {@link Arena#getTasks()} task scope and cancelled uniformly when the game ends or the world closes;
+ * upgrade announcements are sent only to players in this game, not broadcast server-wide (multiple games can run in parallel on the same server, and server-wide broadcasts would interfere with each other).
  */
 public class GhastArmorManager {
 
@@ -34,13 +37,13 @@ public class GhastArmorManager {
     }
 
     /**
-     * 护甲数据
+     * Armor data
      */
     private static class ArmorData {
         private int armorLevel;
-        private int maxArmorLevel = 5; // 最大护甲等级
+        private int maxArmorLevel = 5; // Maximum armor level
         private long lastUpgradeTime;
-        private final long upgradeCooldown = 30000L; // 30秒冷却时间
+        private final long upgradeCooldown = 30000L; // 30-second cooldown
 
         public ArmorData() {
             this.armorLevel = 0;
@@ -68,24 +71,44 @@ public class GhastArmorManager {
 
         public long getTimeRemaining() {
             long remaining = upgradeCooldown - (System.currentTimeMillis() - lastUpgradeTime);
-            return Math.max(0, remaining / 1000); // 返回秒数
+            return Math.max(0, remaining / 1000); // Return seconds
         }
     }
 
     /**
-     * 注册乐魂护甲系统
+     * Register the HappyGhast armor system
      */
     public void registerArmorSystem() {
-        // 为每个乐魂设置护甲数据
+        // Set up armor data for each HappyGhast
         for (GameGhast ghast : arena.getGhasts().values()) {
             armorDataMap.put(ghast, new ArmorData());
         }
     }
 
+    /** Run a periodic task within the arena task scope; the task ends itself when step returns false */
+    private void periodic(long periodTicks, BooleanSupplier step) {
+        final BukkitTask[] self = new BukkitTask[1];
+        self[0] = arena.getTasks().runTaskTimer(() -> {
+            if (!step.getAsBoolean() && self[0] != null) {
+                self[0].cancel();
+            }
+        }, 1, periodTicks);
+    }
+
+    /** Condition for a task to keep running: the game is still in progress and the HappyGhast entity is still valid */
+    private boolean alive(HappyGhast entity) {
+        return arena.isRunning() && entity != null && entity.isValid();
+    }
+
     /**
-     * 升级乐魂护甲
+     * Upgrade the HappyGhast's armor
      */
     public void upgradeGhastArmor(GameGhast ghast, Player rider) {
+        // Only in-game players in a running game may upgrade
+        if (ghast == null || rider == null || !arena.isRunning() || !arena.isInGame(rider)
+                || !alive(ghast.getHappyGhast())) {
+            return;
+        }
         ArmorData armorData = armorDataMap.get(ghast);
         if (armorData == null) {
             Text.send(rider, "<red>护甲系统未初始化");
@@ -98,46 +121,48 @@ public class GhastArmorManager {
             return;
         }
 
-        // 检查是否达到最大等级
+        // Check whether the maximum level has been reached
         if (armorData.getArmorLevel() >= armorData.maxArmorLevel) {
             Text.send(rider, "<red>护甲已达到最大等级 " + armorData.maxArmorLevel);
             return;
         }
 
-        // 消耗材料：下界合金碎片
+        // Consume materials: netherite scrap
         if (!consumeUpgradeMaterials(rider)) {
             Text.send(rider, "<red>升级失败：需要 1 个下界合金碎片");
             return;
         }
 
-        // 升级护甲
+        // Upgrade the armor
         armorData.upgrade();
         ghast.setArmorLevel(armorData.getArmorLevel());
 
-        // 更新乐魂外观
+        // Update the HappyGhast's appearance
         updateGhastAppearance(ghast);
 
-        // 发送升级成功消息
+        // Send the upgrade success message
         Text.send(rider, "<green>护甲升级成功！当前等级: " + armorData.getArmorLevel() + "/" + armorData.maxArmorLevel);
         SoundUtil.play(rider, "armor-upgrade", Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
 
-        // 广播升级消息
+        // Announce the upgrade (only to players in this game)
         Team team = arena.getPlayerTeam(rider);
         if (team != null) {
             String teamColor = team.getTeams().getColor();
-            Bukkit.broadcast(Text.mm(teamColor + rider.getName() + " 的乐魂护甲升级到 " + armorData.getArmorLevel() + " 级！"));
+            for (Player player : arena.getPlayers()) {
+                Text.send(player, teamColor + rider.getName() + " 的乐魂护甲升级到 " + armorData.getArmorLevel() + " 级！");
+            }
         }
     }
 
     /**
-     * 消耗升级材料
+     * Consume upgrade materials
      */
     private boolean consumeUpgradeMaterials(Player player) {
-        // 检查玩家背包中是否有下界合金碎片
+        // Check whether the player's inventory contains netherite scrap
         ItemStack alloyScrap = new ItemStack(Material.NETHERITE_SCRAP, 1);
 
         if (player.getInventory().containsAtLeast(alloyScrap, 1)) {
-            // 移除材料
+            // Remove the materials
             player.getInventory().removeItem(alloyScrap);
             return true;
         }
@@ -146,124 +171,118 @@ public class GhastArmorManager {
     }
 
     /**
-     * 更新乐魂外观
+     * Update the HappyGhast's appearance
      */
     private void updateGhastAppearance(GameGhast ghast) {
         HappyGhast entity = ghast.getHappyGhast();
         int armorLevel = ghast.getArmorLevel();
 
-        // 根据护甲等级设置外观
+        // Set appearance based on armor level
         switch (armorLevel) {
             case 0:
-                // 无护甲：普通外观
+                // No armor: normal appearance
                 entity.setGlowing(false);
                 break;
             case 1:
-                // 1级护甲：轻微发光
+                // Level 1 armor: slight glow
                 entity.setGlowing(true);
                 break;
             case 2:
-                // 2级护甲：中等发光
+                // Level 2 armor: medium glow
                 entity.setGlowing(true);
-                // 添加粒子效果
+                // Add particle effects
                 addArmorParticles(ghast, Particle.END_ROD, 2);
                 break;
             case 3:
-                // 3级护甲：强发光
+                // Level 3 armor: strong glow
                 entity.setGlowing(true);
                 addArmorParticles(ghast, Particle.END_ROD, 4);
                 break;
             case 4:
-                // 4级护甲：超强发光
+                // Level 4 armor: very strong glow
                 entity.setGlowing(true);
                 addArmorParticles(ghast, Particle.END_ROD, 6);
                 break;
             case 5:
-                // 5级护甲：终极发光
+                // Level 5 armor: ultimate glow
                 entity.setGlowing(true);
                 addArmorParticles(ghast, Particle.END_ROD, 8);
-                // 添加特殊效果
+                // Add special effects
                 addUltimateEffects(ghast);
                 break;
         }
     }
 
     /**
-     * 添加护甲粒子效果（粒子跟随乐魂当前位置）
+     * Add armor particle effects (particles follow the HappyGhast's current position)
      */
     private void addArmorParticles(GameGhast ghast, Particle particle, int count) {
         HappyGhast entity = ghast.getHappyGhast();
 
-        new BukkitRunnable() {
-            int duration = 0;
-            @Override
-            public void run() {
-                if (duration >= 100 || !entity.isValid()) { // 5秒
-                    cancel();
-                    return;
-                }
+        final int[] duration = {0};
+        periodic(5, () -> {
+            if (!alive(entity) || duration[0] >= 100) { // 5 seconds
+                return false;
+            }
 
-                Location location = entity.getLocation();
-                for (int i = 0; i < count; i++) {
-                    double angle = (duration * 0.1 + i * Math.PI * 2) / count;
-                    double x = Math.cos(angle) * 1.5;
-                    double z = Math.sin(angle) * 1.5;
+            Location location = entity.getLocation();
+            for (int i = 0; i < count; i++) {
+                double angle = (duration[0] * 0.1 + i * Math.PI * 2) / count;
+                double x = Math.cos(angle) * 1.5;
+                double z = Math.sin(angle) * 1.5;
 
-                    location.getWorld().spawnParticle(
+                location.getWorld().spawnParticle(
                         particle,
                         location.clone().add(x, 1, z),
                         1, 0, 0, 0, 0
-                    );
-                }
-
-                duration += 5;
+                );
             }
-        }.runTaskTimer(ghastWar, 0, 5);
+
+            duration[0] += 5;
+            return true;
+        });
     }
 
     /**
-     * 添加终极护甲效果（粒子跟随乐魂当前位置）
+     * Add ultimate armor effects (particles follow the HappyGhast's current position)
      */
     private void addUltimateEffects(GameGhast ghast) {
         HappyGhast entity = ghast.getHappyGhast();
 
-        // 终极护甲光环效果
-        new BukkitRunnable() {
-            int duration = 0;
-            @Override
-            public void run() {
-                if (duration >= 200 || !entity.isValid()) { // 10秒
-                    cancel();
-                    return;
-                }
+        // Ultimate armor aura effect
+        final int[] duration = {0};
+        periodic(5, () -> {
+            if (!alive(entity) || duration[0] >= 200) { // 10 seconds
+                return false;
+            }
 
-                Location location = entity.getLocation();
-                // 创建多层光环
-                for (int layer = 0; layer < 3; layer++) {
-                    double radius = 2 + layer * 0.5;
-                    for (int i = 0; i < 16; i++) {
-                        double angle = (duration * 0.05 + i * Math.PI * 2) / 16;
-                        double x = Math.cos(angle) * radius;
-                        double z = Math.sin(angle) * radius;
+            Location location = entity.getLocation();
+            // Create multi-layered aura rings
+            for (int layer = 0; layer < 3; layer++) {
+                double radius = 2 + layer * 0.5;
+                for (int i = 0; i < 16; i++) {
+                    double angle = (duration[0] * 0.05 + i * Math.PI * 2) / 16;
+                    double x = Math.cos(angle) * radius;
+                    double z = Math.sin(angle) * radius;
 
-                        location.getWorld().spawnParticle(
+                    location.getWorld().spawnParticle(
                             Particle.END_ROD,
                             location.clone().add(x, 1.5 + layer * 0.3, z),
                             1, 0, 0, 0, 0
-                        );
-                    }
+                    );
                 }
-
-                duration += 5;
             }
-        }.runTaskTimer(ghastWar, 0, 5);
 
-        // 播放特殊音效
+            duration[0] += 5;
+            return true;
+        });
+
+        // Play the special sound effect
         SoundUtil.playAt(entity.getWorld(), entity.getLocation(), "armor-ultimate", Sound.ENTITY_ENDER_DRAGON_GROWL, 1.0f, 0.5f);
     }
 
     /**
-     * 获取护甲升级信息
+     * Get armor upgrade information
      */
     public String getArmorUpgradeInfo(GameGhast ghast) {
         ArmorData armorData = armorDataMap.get(ghast);
@@ -280,7 +299,7 @@ public class GhastArmorManager {
     }
 
     /**
-     * 清理护甲数据
+     * Clean up armor data (tasks are cancelled uniformly by the arena task scope)
      */
     public void cleanup() {
         armorDataMap.clear();

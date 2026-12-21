@@ -24,47 +24,47 @@ jobs:
           distribution: 'zulu'
           java-version: 21
 
-      - name: Get Version from pom.xml
+      - name: Get Version from gradle.properties
         id: Get_Version
         run: |
           set -e
-          VERSION=$(python3 - <<'EOF'
-          import xml.etree.ElementTree as ET
-          ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
-          root = ET.parse('pom.xml').getroot()
-          v = root.find('m:version', ns)
-          if v is None:
-              v = root.find('m:parent/m:version', ns)
-          print(v.text.strip())
-          EOF
-          )
+          VERSION=$(sed -n 's/^version[[:space:]]*=[[:space:]]*//p' gradle.properties | head -n 1 | tr -d '[:space:]')
           if [ -z "$VERSION" ]; then
-            echo "Failed to read version from pom.xml" >&2
+            echo "Failed to read version from gradle.properties" >&2
             exit 1
           fi
           echo "Version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Detected version: $VERSION"
 
-      - name: Build With Maven
-        run: mvn package --file pom.xml
+      # The build tool has migrated from Maven to Gradle (Kotlin DSL); build and run unit tests with the repository's bundled wrapper
+      - name: Build With Gradle Wrapper
+        run: |
+          set -e
+          chmod +x gradlew
+          ./gradlew --no-daemon build
 
       - name: Locate JAR
         id: Find_Jar
         run: |
           set -e
-          JAR=$(find target -maxdepth 1 -type f -name '*.jar' \
-                  ! -name '*-sources.jar' \
-                  ! -name '*-javadoc.jar' \
-                  ! -name 'original-*.jar' \
+          JAR=$(find build/libs -maxdepth 1 -type f -name 'HappyGhastWar-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' \
                   | sort | head -n 1)
           if [ -z "$JAR" ]; then
-            echo "No suitable JAR found in target" >&2
-            ls -la target || true
+            echo "No suitable JAR found in build/libs" >&2
+            ls -la build/libs || true
             exit 1
           fi
           echo "Jar_Path=$JAR" >> "$GITHUB_OUTPUT"
           echo "Jar_Name=$(basename "$JAR")" >> "$GITHUB_OUTPUT"
           echo "Selected JAR: $JAR"
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HGW-Test-Report
+          path: build/reports/tests/test
+          if-no-files-found: ignore
 
       - name: Capture Release Artifacts
         uses: actions/upload-artifact@v4

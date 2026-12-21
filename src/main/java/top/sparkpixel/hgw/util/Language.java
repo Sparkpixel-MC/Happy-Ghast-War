@@ -65,13 +65,13 @@ public class Language {
     }
 
     /**
-     * 获取语言文本（MiniMessage 标签格式）。
-     * 旧语言包里的 {@code &x} 色码会自动转换为对应标签；缺失 key 时回退为 key 本身，避免 NPE。
-     * 发送时请经 {@link Text#send} / {@link Text#mm}；喂给记分板等 legacy API 前用 {@link Text#legacy}。
+     * Get language text (MiniMessage tag format).
+     * Legacy {@code &x} colour codes in old language packs are converted to the corresponding tags automatically; a missing key falls back to the key itself to avoid an NPE.
+     * Send it via {@link Text#send} / {@link Text#mm}; convert it with {@link Text#legacy} before feeding it to legacy APIs such as scoreboards.
      */
     public String getContent(String key){
         String raw = config.getString(key);
-        // 语言包缺失该 key 时回退为 key 本身，避免 NPE
+        // When the key is missing from the language pack, fall back to the key itself to avoid an NPE
         if (raw == null){
             return key;
         }
@@ -82,7 +82,7 @@ public class Language {
         return config.getStringList(key);
     }
 
-    /** 获取语言文本列表（MiniMessage 标签格式，同 {@link #getContent}） */
+    /** Get a list of language texts (MiniMessage tag format, same as {@link #getContent}) */
     public List<String> getTranslatedList(String key){
         List<String> list = config.getStringList(key);
         return list.stream().map(Text::legacyToTag).collect(Collectors.toList());

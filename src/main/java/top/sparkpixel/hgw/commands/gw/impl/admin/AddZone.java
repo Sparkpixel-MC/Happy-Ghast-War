@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * /gw admin addzone <资源类型> - 将视线所指方块设置为中立资源据点中心（10格范围）。
- * 中立区内的资源刷新速度为普通区域的两倍，且开采会向全图广播（改进建议 3.1）。
- * 资源类型（用于展示标识）: iron / copper / coal / wood
+ * /gw admin addzone <resource type> - set the block you are looking at as a neutral resource point center (10-block radius).
+ * Resources in a neutral zone respawn twice as fast as in normal areas, and mining there is broadcast to the whole map (improvement suggestion 3.1).
+ * Resource type (used for display): iron / copper / coal / wood
  */
 public class AddZone extends GWCommand {
 

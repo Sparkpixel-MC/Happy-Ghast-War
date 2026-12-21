@@ -5,6 +5,7 @@ import me.neznamy.tab.api.TabPlayer;
 import top.sparkpixel.hgw.HappyGhastWar;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
@@ -14,26 +15,26 @@ import top.sparkpixel.hgw.util.Text;
 import java.util.*;
 
 /**
- * 基于 TAB 插件管理的计分板。
+ * Scoreboard managed through the TAB plugin.
  * <p>
- * 侧边栏 (sidebar) 优先交给 TAB 的 ScoreboardManager 渲染（TAB-API 6.1.2，
- * 文本使用 TAB 支持的 legacy '§' 颜色格式）。当 TAB 未安装或其 scoreboard
- * 功能关闭（{@code getScoreboardManager()} 返回 null）时，自动回退为
- * Bukkit 原生 Objective 侧边栏，保证无 TAB 环境下计分板仍可用。
+ * The sidebar is rendered by TAB's ScoreboardManager when available (TAB-API 6.1.2,
+ * with text using TAB's legacy '§' color format). When TAB is not installed or its scoreboard
+ * feature is disabled ({@code getScoreboardManager()} returns null), it automatically falls back to
+ * a native Bukkit Objective sidebar, ensuring the scoreboard still works without TAB.
  * <p>
- * {@link #getScoreboard()} 返回的 Bukkit {@link Scoreboard} 同时作为队伍名牌
- * (name tag) 的数据容器供 {@code TeamDivider} 使用；玩家加入游戏时会被
- * 切换到该记分板，离开时恢复主记分板。
+ * The Bukkit {@link Scoreboard} returned by {@link #getScoreboard()} also serves as the data
+ * container for team name tags used by {@code TeamDivider}; when a player joins the game they are
+ * switched to this scoreboard, and when they leave the main scoreboard is restored.
  */
 public class GameScoreboard {
     private final HappyGhastWar plugin;
     private final String roomName;
     private final Scoreboard scoreboard;
 
-    /** TAB 的计分板管理器（TAB scoreboard 功能关闭时为 null，走 Bukkit 回退） */
+    /** TAB's scoreboard manager (null when TAB scoreboard is disabled, in which case the Bukkit fallback is used) */
     private final me.neznamy.tab.api.scoreboard.ScoreboardManager tabScoreboardManager;
 
-    // 游戏状态
+    // Game state
     private GameState gameState = GameState.WAITING;
     private int countdownSeconds = 0;
     private int requiredPlayers;
@@ -44,14 +45,14 @@ public class GameScoreboard {
 
     private final Map<String, Team> teams = new HashMap<>();
 
-    /** 当前正在观看该计分板的玩家 */
+    /** Players currently viewing this scoreboard */
     private final Set<Player> players = new LinkedHashSet<>();
 
-    /** 当前展示给玩家的 TAB 自定义计分板（随状态重建） */
+    /** TAB custom scoreboard currently shown to players (rebuilt when the state changes) */
     private me.neznamy.tab.api.scoreboard.Scoreboard currentBoard;
     private GameState currentBoardState = null;
 
-    /** Bukkit 回退侧边栏的 Objective 名称 */
+    /** Objective name of the Bukkit fallback sidebar */
     private static final String FALLBACK_OBJECTIVE = "gw_sidebar";
 
     public enum GameState {
@@ -73,18 +74,18 @@ public class GameScoreboard {
         try {
             manager = TabAPI.getInstance().getScoreboardManager();
         } catch (Throwable ignored) {
-            // TAB 未安装
+            // TAB is not installed
         }
         this.tabScoreboardManager = manager;
     }
 
     public void init() {
-        // 重建内部状态（游戏重置时调用）
+        // Rebuild internal state (called when the game is reset)
         if (currentBoard != null && tabScoreboardManager != null) {
             try {
                 tabScoreboardManager.removeScoreboard(currentBoard);
             } catch (IllegalArgumentException ignored) {
-                // 尚未注册过同名计分板
+                // A scoreboard with this name has not been registered yet
             }
         }
         currentBoard = null;
@@ -100,11 +101,11 @@ public class GameScoreboard {
     }
 
     /**
-     * 为玩家显示计分板并接管其 Bukkit 记分板（队伍名牌生效）
+     * Show the scoreboard to a player and take over their Bukkit scoreboard (activating team name tags)
      */
     public void createScoreboard(Player player) {
         players.add(player);
-        // 接管玩家的记分板，使 TeamDivider 注册的队伍名牌/碰撞规则生效
+        // Take over the player's scoreboard so the team name tags/collision rules registered by TeamDivider take effect
         if (player.getScoreboard() != scoreboard) {
             player.setScoreboard(scoreboard);
         }
@@ -112,7 +113,7 @@ public class GameScoreboard {
     }
 
     /**
-     * 移除玩家计分板并让其恢复默认计分板
+     * Remove the player's scoreboard and restore their default scoreboard
      */
     public void removeScoreboard(Player player) {
         players.remove(player);
@@ -126,12 +127,28 @@ public class GameScoreboard {
         }
     }
 
+    /** Diagnostics: number of players still showing this scoreboard */
+    public int trackedPlayerCount() {
+        return players.size();
+    }
+
+    /** Diagnostics: number of those players who are offline or no longer in the arena (a value > 0 indicates a leak) */
+    public int staleTrackedCount(Collection<Player> arenaPlayers) {
+        int n = 0;
+        for (Player player : players) {
+            if (player == null || !player.isOnline() || !arenaPlayers.contains(player)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /**
-     * 更新所有玩家的计分板
+     * Update the scoreboard for all players
      */
     public void updateAllScoreboards() {
         if (players.isEmpty()) return;
-        // TAB 的计分板是共享结构，以首个观看玩家的语言为准构建
+        // TAB's scoreboard is a shared structure, so it is built using the language of the first viewer
         Player ref = players.iterator().next();
         List<String> lines = getLines(ref);
         for (Player player : new ArrayList<>(players)) {
@@ -140,7 +157,7 @@ public class GameScoreboard {
     }
 
     private void showTo(Player player, List<String> lines) {
-        // 标题同样是 MiniMessage 标签：与行一致，出边界前转 legacy '§'
+        // The title is also MiniMessage markup: like the lines, convert it to legacy '§' before leaving this boundary
         String title = Text.legacy(plugin.getLanguage(player).getContent("scoreboard.title"));
         if (tabScoreboardManager != null) {
             showTabBoard(player, title, lines);
@@ -150,7 +167,7 @@ public class GameScoreboard {
     }
 
     /**
-     * TAB 模式：状态变化时重建计分板，其余时候仅更新标题/行。
+     * TAB mode: rebuild the scoreboard when the state changes; otherwise only update the title/lines.
      */
     private void showTabBoard(Player player, String title, List<String> lines) {
         if (currentBoard == null || currentBoardState != gameState) {
@@ -175,24 +192,24 @@ public class GameScoreboard {
     }
 
     /**
-     * Bukkit 回退模式：无 TAB 时用原生 Objective 渲染侧边栏。
+     * Bukkit fallback mode: render the sidebar with a native Objective when TAB is absent.
      */
     private void showBukkitFallback(String title, List<String> lines) {
         Objective old = scoreboard.getObjective(FALLBACK_OBJECTIVE);
         if (old != null) {
             old.unregister();
         }
-        Objective obj = scoreboard.registerNewObjective(FALLBACK_OBJECTIVE, "dummy", title);
+        Objective obj = scoreboard.registerNewObjective(FALLBACK_OBJECTIVE, Criteria.DUMMY, Text.mm(title));
         obj.setDisplaySlot(DisplaySlot.SIDEBAR);
 
         int total = Math.min(lines.size(), 15);
         for (int i = 0; i < total; i++) {
             String line = lines.get(i);
             if (line.isEmpty()) {
-                // 空行用不可见色码补齐，保证多条空行互不相同（Bukkit 按 entry 去重）
+                // Pad blank lines with invisible color codes so multiple blank lines are distinct (Bukkit deduplicates by entry)
                 line = "§" + "0123456789abcdef".charAt(i % 16);
             }
-            // score 越大越靠上：第 i 行（顶部为 0）给 score total-i
+            // Higher score means higher position: line i (top is 0) gets score total-i
             obj.getScore(limitLength(line, 40)).setScore(total - i);
         }
     }
@@ -202,7 +219,7 @@ public class GameScoreboard {
     }
 
     /**
-     * 获取当前应该显示的计分板行（MiniMessage 标签，出边界前统一转 legacy '§'）
+     * Get the scoreboard lines that should currently be displayed (MiniMessage markup, converted to legacy '§' before leaving this boundary)
      */
     private List<String> getLines(Player player) {
         List<String> lines = switch (gameState) {
@@ -210,13 +227,13 @@ public class GameScoreboard {
             case COUNTDOWN -> getCountdownLines(player);
             case PLAYING, ENDING -> getPlayingLines(player);
         };
-        // TAB 与 Bukkit Objective 均只接受 legacy '§' 字符串：MiniMessage 标签在此统一转换
+        // Both TAB and Bukkit Objective accept only legacy '§' strings: MiniMessage markup is converted here
         lines.replaceAll(Text::legacy);
         return lines;
     }
 
     /**
-     * 等待状态计分板内容
+     * Scoreboard content for the waiting state
      */
     private List<String> getWaitingLines(Player player) {
         List<String> lines = plugin.getLanguage(player).getTranslatedList("scoreboard.waiting");
@@ -236,7 +253,7 @@ public class GameScoreboard {
     }
 
     /**
-     * 倒计时状态计分板内容
+     * Scoreboard content for the countdown state
      */
     private List<String> getCountdownLines(Player player) {
         List<String> lines = plugin.getLanguage(player).getTranslatedList("scoreboard.starting");
@@ -257,14 +274,14 @@ public class GameScoreboard {
     }
 
     /**
-     * 游戏中状态计分板内容
+     * Scoreboard content for the in-game state
      */
     private List<String> getPlayingLines(Player player) {
         List<String> lines = plugin.getLanguage(player).getTranslatedList("scoreboard.playing");
         String date = getDate();
         List<String> processedLines = new ArrayList<>();
 
-        // 生成所有可能的占位符替换
+        // Build all possible placeholder replacements
         Map<String, String> replacements = new HashMap<>();
         replacements.put("{date}", date);
         replacements.put("{server}", serverName);
@@ -274,7 +291,7 @@ public class GameScoreboard {
         replacements.put("{time}", String.valueOf(countdownSeconds));
         replacements.put("{serverIp}", serverIp);
 
-        // 为每个可能的队伍位置生成显示内容；不存在的队伍替换为空串并丢弃该行
+        // Generate display content for each possible team slot; missing teams are replaced with an empty string and the line is dropped
         for (int i = 1; i <= 8; i++) {
             replacements.put("{team" + i + "}", getTeamDisplay(i, player));
         }
@@ -285,7 +302,7 @@ public class GameScoreboard {
                 processedLine = processedLine.replace(entry.getKey(), entry.getValue());
             }
 
-            // 整行只包含一个队伍占位符且队伍不存在（替换后为空）时，跳过该行
+            // Skip the line if it contains only one team placeholder and that team does not exist (empty after replacement)
             if (processedLine.isEmpty() && line.contains("{team")) {
                 boolean onlyTeam = true;
                 for (int i = 1; i <= 8; i++) {
@@ -309,7 +326,7 @@ public class GameScoreboard {
 
         if (index <= teamList.size()) {
             Team team = teamList.get(index - 1);
-            // MiniMessage 颜色标签（出 getLines 边界时统一转 legacy）
+            // MiniMessage color tag (converted to legacy when leaving getLines)
             String colorCode = team.getTeams().getColor();
             String aliveMark = team.isAlive() ?
                     (team.isCanRespawn() ? "<green>✔" : "<gray>" + team.getSize()) :
@@ -319,15 +336,15 @@ public class GameScoreboard {
                     + plugin.getLanguage(player).getContent("scoreboard.team")
                     + " " + aliveMark + deadMark;
         }
-        // 队伍不存在：返回空串，所在行会被移除
+        // Team does not exist: return an empty string, and its line will be removed
         return "";
     }
 
     /**
-     * 更新倒计时 (每秒调用)
+     * Update the countdown (called every second)
      */
     public void updateCountdown(int seconds) {
-        // 只有秒数变化时才更新
+        // Only update when the seconds value changes
         if (this.countdownSeconds != seconds || this.gameState != GameState.COUNTDOWN) {
             this.countdownSeconds = seconds;
             this.gameState = GameState.COUNTDOWN;
@@ -336,10 +353,10 @@ public class GameScoreboard {
     }
 
     /**
-     * 更新玩家数量
+     * Update the player counts
      */
     public void updatePlayerCount(int current, int required) {
-        // 只有玩家数量变化时才更新
+        // Only update when the player counts change
         if (this.currentPlayers != current || this.requiredPlayers != required) {
             this.currentPlayers = current;
             this.requiredPlayers = required;
@@ -348,10 +365,10 @@ public class GameScoreboard {
     }
 
     /**
-     * 设置游戏状态
+     * Set the game state
      */
     public void setGameState(GameState state) {
-        // 只有状态变化时才更新
+        // Only update when the state changes
         if (this.gameState != state) {
             this.gameState = state;
             updateAllScoreboards();
@@ -359,12 +376,12 @@ public class GameScoreboard {
     }
 
     /**
-     * 更新队伍
+     * Update a team
      */
     public void updateTeam(Team team) {
         Team existingTeam = teams.get(team.getTeams().getDisplayName());
 
-        // 只有队伍数据变化时才更新
+        // Only update when the team data changes
         if (existingTeam == null || !isTeamDataEqual(existingTeam, team)) {
             teams.put(team.getTeams().getDisplayName(), team);
             updateAllScoreboards();
@@ -372,7 +389,7 @@ public class GameScoreboard {
     }
 
     /**
-     * 比较两个队伍数据是否相同
+     * Compare whether two teams have identical data
      */
     private boolean isTeamDataEqual(Team team1, Team team2) {
         return team1.isAlive() == team2.isAlive() &&
@@ -381,9 +398,9 @@ public class GameScoreboard {
     }
 
     /**
-     * 提供一个 Bukkit 计分板作为队伍名牌 (name tag) 的数据容器。
-     * 该计分板被 {@code TeamDivider} 用于给玩家分色标签；
-     * 无 TAB 时它同时承载回退侧边栏。
+     * Provide a Bukkit scoreboard as the data container for team name tags.
+     * This scoreboard is used by {@code TeamDivider} to color player name tags;
+     * when TAB is absent it also hosts the fallback sidebar.
      */
     public Scoreboard getScoreboard() {
         return scoreboard;
@@ -394,15 +411,15 @@ public class GameScoreboard {
     }
 
     /**
-     * 获取所有队伍
+     * Get all teams
      */
     public Collection<Team> getAllTeams() {
         return teams.values();
     }
 
     /**
-     * 清空缓存的队伍（Arena.init 完成反注册后调用，
-     * 避免残留旧 Team 对象导致重复反注册或状态错乱）
+     * Clear cached teams (called after Arena.init finishes unregistering,
+     * to avoid stale Team objects causing duplicate unregistration or corrupted state)
      */
     public void clearTeams() {
         teams.clear();

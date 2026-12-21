@@ -17,23 +17,23 @@ import top.sparkpixel.hgw.scoreboard.GameScoreboard;
 import top.sparkpixel.hgw.util.Text;
 
 /**
- * TAB 插件对接管理器（TAB-API 6.1.2）。
+ * TAB plugin integration manager (TAB-API 6.1.2).
  * <p>
- * 负责：
+ * Responsibilities:
  * <ul>
- *   <li>注册 %gw_*% 自定义占位符（供 TAB 配置使用）</li>
- *   <li>通过 {@link HeaderFooterManager} 设置游戏状态相关的 Tab 头/尾</li>
- *   <li>通过 {@link TabListFormatManager} 为队员名单染色</li>
- *   <li>监听 TAB 的 {@link PlayerLoadEvent} / {@link TabLoadEvent}，
- *       在玩家加载完成或 TAB 重载后重新应用所有 API 调用</li>
+ *   <li>Register %gw_*% custom placeholders (for use in TAB configuration)</li>
+ *   <li>Set game-state-related Tab header/footer via {@link HeaderFooterManager}</li>
+ *   <li>Colorize team member entries in the player list via {@link TabListFormatManager}</li>
+ *   <li>Listen for TAB's {@link PlayerLoadEvent} / {@link TabLoadEvent},
+ *       reapplying all API calls after a player finishes loading or TAB reloads</li>
  * </ul>
- * TAB 的功能均可在其配置中关闭，对应管理器会返回 null，本类全部做了判空，
- * TAB 未安装/功能关闭时安全降级为不做任何事。
+ * All TAB features can be disabled in its configuration, in which case the corresponding managers return null;
+ * this class performs null checks throughout and safely degrades to a no-op when TAB is not installed or a feature is disabled.
  */
 public class TabManager {
     private final JavaPlugin plugin;
 
-    // 延迟获取：TAB 可能比本插件更晚完成加载
+    // Lazy lookup: TAB may finish loading later than this plugin
     private boolean tabHooked = false;
 
     public TabManager(JavaPlugin plugin) {
@@ -41,24 +41,24 @@ public class TabManager {
     }
 
     /**
-     * 初始化：注册占位符 + 事件监听。可在任意线程调用。
+     * Initialization: registers placeholders + event listeners. Can be called from any thread.
      */
     public void initialize() {
         registerGlobalPlaceholders();
 
         try {
-            // 玩家在 TAB 侧加载完成（加入或 TAB 重载）时应用个性化显示
+            // Apply personalized display when a player finishes loading on TAB's side (join or TAB reload)
             TabAPI.getInstance().getEventBus().register(PlayerLoadEvent.class, event ->
                     plugin.getServer().getScheduler().runTask(plugin, () -> applyToPlayer(event.getPlayer())));
 
-            // TAB 插件加载/重载后重新应用全部玩家显示（API 调用会因重载失效）
+            // Reapply all player displays after the TAB plugin loads/reloads (API calls are invalidated by a reload)
             TabAPI.getInstance().getEventBus().register(TabLoadEvent.class, event ->
                     plugin.getServer().getScheduler().runTask(plugin, this::updateAllTabs));
 
             tabHooked = true;
             plugin.getLogger().info("Hooked into TAB API.");
         } catch (Throwable t) {
-            // TAB 未安装时 getEventBus() 可能返回 null 或抛异常
+            // When TAB is not installed, getEventBus() may return null or throw
             plugin.getLogger().info("TAB not detected, tab-list integration disabled (scoreboards fall back to Bukkit).");
         }
     }
@@ -85,7 +85,7 @@ public class TabManager {
     }
 
     /**
-     * 对单个玩家应用 Tab 头/尾与队名格式（主线程调用）。
+     * Apply Tab header/footer and team-name format to a single player (called on the main thread).
      */
     public void applyToPlayer(TabPlayer tabPlayer) {
         if (tabPlayer == null) return;
@@ -102,7 +102,7 @@ public class TabManager {
     }
 
     /**
-     * 更新所有在线玩家的 Tab 显示。
+     * Update Tab display for all online players.
      */
     public void updateAllTabs() {
         if (!tabHooked) return;
@@ -114,12 +114,12 @@ public class TabManager {
                 }
             }
         } catch (Throwable ignored) {
-            // TAB 未安装或已卸载
+            // TAB is not installed or has been unloaded
         }
     }
 
     /**
-     * 更新单个玩家的 Tab 显示。
+     * Update Tab display for a single player.
      */
     public void updatePlayerTab(Player player) {
         if (!tabHooked) return;
@@ -129,12 +129,12 @@ public class TabManager {
                 applyToPlayer(tp);
             }
         } catch (Throwable ignored) {
-            // TAB 未安装或已卸载
+            // TAB is not installed or has been unloaded
         }
     }
 
     /**
-     * 按游戏状态生成头/尾文本（MiniMessage 标签，出边界时转 legacy '§'）。
+     * Generate header/footer text based on game state (MiniMessage tags, converted to legacy '§' at the boundary).
      */
     private String[] createHeaderFooter(Player player) {
         String bar = "<dark_gray><strikethrough>                                                ";
@@ -168,7 +168,7 @@ public class TabManager {
             }
         }
 
-        // TAB 完全支持 legacy '§' 格式：MiniMessage 标签出边界时统一转换
+        // TAB fully supports legacy '§' format: convert MiniMessage tags uniformly at the boundary
         return new String[]{
                 Text.legacy(header),
                 Text.legacy(footer)
@@ -176,7 +176,7 @@ public class TabManager {
     }
 
     /**
-     * 为玩家名单（Tab 列表）设置队伍前缀，使同队玩家在列表中带颜色。
+     * Set the team prefix in the player list (Tab list) so teammates are colored in the list.
      */
     private void applyTabFormat(TabPlayer tabPlayer, Player player) {
         try {
@@ -188,7 +188,7 @@ public class TabManager {
                 String color = team.getTeams().getColor();
                 tf.setPrefix(tabPlayer, Text.legacy(color + "[" + team.getTeams().getDisplayName() + "]<reset> "));
             } else {
-                // 离开队伍后重置（null = 恢复 TAB 配置的原始值）
+                // Reset after leaving the team (null = restore TAB's configured original value)
                 if (tf.getCustomPrefix(tabPlayer) != null) {
                     tf.setPrefix(tabPlayer, null);
                 }
@@ -199,21 +199,21 @@ public class TabManager {
     }
 
     /**
-     * 注册 %gw_*% 占位符（标识符必须以 % 包裹）。
+     * Register %gw_*% placeholders (identifiers must be wrapped in %).
      */
     private void registerGlobalPlaceholders() {
         try {
             PlaceholderManager pm = TabAPI.getInstance().getPlaceholderManager();
 
-            // 在线玩家数量（服务器级，1 秒刷新）
+            // Number of online players (server-level, refreshed every 1 second)
             pm.registerServerPlaceholder("%gw_online%", 1000,
                     () -> String.valueOf(Bukkit.getOnlinePlayers().size()));
 
-            // 场地总数
+            // Total number of arenas
             pm.registerServerPlaceholder("%gw_arenas%", 1000,
                     () -> String.valueOf(HappyGhastWar.getArenas().size()));
 
-            // 玩家所在场地的游戏状态（玩家级，500ms 刷新）
+            // Game state of the arena the player is in (player-level, refreshed every 500ms)
             pm.registerPlayerPlaceholder("%gw_gamestate%", 500, tp -> {
                 Player player = (Player) tp.getPlayer();
                 if (player == null) return "LOBBY";
@@ -222,7 +222,7 @@ public class TabManager {
                 return getGameState(player).name();
             });
 
-            // 玩家所在场地名称
+            // Name of the arena the player is in
             pm.registerPlayerPlaceholder("%gw_map%", 1000, tp -> {
                 Player player = (Player) tp.getPlayer();
                 if (player == null) return "-";
@@ -237,16 +237,16 @@ public class TabManager {
     }
 
     // ------------------------------------------------------------------
-    // 查询辅助
+    // Query helpers
     // ------------------------------------------------------------------
 
-    /** 玩家当前所在的场地（不在任何场地时返回 null） */
+    /** The arena the player is currently in (returns null if not in any arena) */
     private Arena getArenaOf(Player player) {
         Arena byWorld = HappyGhastWar.getArenas().get(player.getWorld().getName());
         if (byWorld != null) {
             return byWorld;
         }
-        // 兜底：玩家已加入但还没被传送进场地世界
+        // Fallback: the player has joined but has not yet been teleported into the arena world
         for (Arena arena : HappyGhastWar.getArenas().values()) {
             if (arena.getPlayers().contains(player)) {
                 return arena;

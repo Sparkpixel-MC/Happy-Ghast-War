@@ -30,6 +30,13 @@ commands:
     - '<yellow>/gw admin removezone <gray> - <aqua>Remove Neutral Resource Zone (aim at zone center)'
     - '<yellow>/gw admin resetgame <gray> - <aqua>Force reset the current game'
     - '<yellow>/gw admin upgradeghastarmor <gray> - <aqua>Upgrade armor of the ridden Ghast'
+    - '<yellow>/gw admin reload <gray> - <aqua>Reload the configuration'
+    - '<yellow>/gw admin addchest [normal|rare|center] <gray> - <aqua>register a supply crate with its tier (look at it)'
+    - '<yellow>/gw admin settemplateprice <template> <price> <gray> - <aqua>set a template price (e.g. protection 10E)'
+    - '<yellow>/gw admin setuplimit <template> <amount> <gray> - <aqua>set the per-team template purchase limit'
+    - '<yellow>/gw admin endgame <arena> [team] <gray> - <aqua>end the match (optionally for a chosen team)'
+    - '<yellow>/gw admin freeze [on|off] <gray> - <aqua>freeze / resume the match'
+    - '<yellow>/gw admin rollback <gray> - <aqua>restore the arena from its template'
   party-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
     - '<green>Party Commands:'
@@ -56,6 +63,47 @@ commands:
   cant-select-game: '<red>You cannot select a game on this node server. Use <gray>/gw leave<red> to leave first.'
   join-spectator: '<yellow>You joined as a spectator. Use <gray>/gw leave<yellow> to leave!'
   lobby-not-allow: '<yellow>You cannot set the lobby inside the arena!'
+  # ---- 3.0: command system / waiting rooms / world lifecycle ----
+  need-player: '<red>This command can only be run by a player'
+  main-list-admin:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Commands'
+    - '<yellow>/gw join [<world>] <gray> - <aqua>Join a game / waiting room'
+    - '<yellow>/gw leave <gray> - <aqua>Leave the game / waiting room'
+    - '<yellow>/gw gui <gray> - <aqua>Open the game menu'
+    - '<yellow>/gw status <gray> - <aqua>Show the arena status'
+    - '<yellow>/gw stats <gray> - <aqua>Show your stats'
+    - '<yellow>/gw admin <gray> - <aqua>List admin commands'
+    - '<yellow>/gw debug <gray> - <aqua>Debug commands'
+    - '<yellow>/gw doctor <gray> - <aqua>Runtime health check'
+    - '<yellow>/gw selftest <world|schedule|stats|hud> <gray> - <aqua>In-plugin self tests'
+    - '<yellow>/gw shop <gray> - <aqua>open the core shop / preview'
+    - '<yellow>/gw rules <gray> - <aqua>how to play'
+  admin-list-console:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Admin commands (console)'
+    - '<yellow>/hgw admin reload <gray> - <aqua>Reload the configuration'
+    - '<yellow>/hgw admin endgame <arena> <gray> - <aqua>End the game on that arena'
+    - '<yellow>/hgw admin resetgame <arena> <gray> - <aqua>Force-reset the arena'
+    - '<yellow>/hgw admin enable|disable <arena> <gray> - <aqua>Enable / disable the arena'
+    - '<yellow>/hgw admin backup <arena> <gray> - <aqua>Publish the current world as template (arena must be disabled and empty)'
+    - '<yellow>/hgw doctor <gray> - <aqua>Runtime health check'
+    - '<yellow>/hgw selftest world|schedule|stats <gray> - <aqua>In-plugin self tests'
+  serverFull: '<red>This server is full. Please try again later or pick another server!'
+  noArenaAvailable: '<red>There is no game you can join right now!'
+  gameAlreadyRunning: '<red>The game has already started!'
+  gameFull: '<red>This game is full!'
+  world-not-found: '<red>No Slime template found with that name'
+  world-load-failed: '<red>Failed to load the world'
+  waiting-loading: '<yellow>Preparing a waiting room for you...'
+  waiting-joined: '<green>Joined waiting room <yellow>{room} <gray>({count}/{max})'
+  waiting-left: '<yellow>You left the waiting room'
+  waiting-countdown: '<green>The game starts in <yellow>{time} <green>seconds'
+  waiting-cancelled: '<red>Not enough players, countdown cancelled'
+  waiting-load-failed: '<red>The waiting room failed to load; you were sent back to the lobby'
+  no-arena-free: '<red>No arena is free right now; you were sent back to the lobby'
+  start-failed: '<red>The game failed to start; you were sent back to the lobby'
+  waiting-reloaded: '<yellow>Waiting room settings were reloaded; you left the waiting room'
 upgrade:
   iron-ingot: 'Iron Ingot'
   oak-log: 'Oak Log'
@@ -146,6 +194,8 @@ game:
   kill-streak-3: '{0}{1} <gold>is on a rampage - <yellow>3 <gold>kills!'
   kill-streak-5: '{0}{1} <red>is unstoppable - <yellow>5 <red>kills!'
   kill-streak-8: '{0}{1} <dark_red><bold>GODLIKE! <yellow>8 <dark_red><bold>kills!'
+  # ---- 3.0 ----
+  timeout-tie: '<yellow>Time is up! Ghast count, health and kills are all equal - the game ends in a draw!'
 bossbar:
   develop: "Development Phase <yellow><bold>{0}s<reset> remaining"
   battle: "Border shrinks in <yellow><bold>{0}s"
@@ -155,6 +205,9 @@ border:
   shrink-start: '<red>The border is shrinking! Get inside the safe zone!'
   shrink-stop: '<green>Border shrinking stopped!'
   outside-damage: '<red>You are outside the border! Taking {damage} damage per second, {distance} blocks from safety'
+  # ---- 3.0 ----
+  shrink-soon: '<red>The border shrinks in <yellow>{time} <red>seconds - get into the safe zone!'
+  ghast-outside: '{0}{1}<red> ghast is outside the border! <yellow>Bring it back to the safe zone'
 item:
   lobby-bed-name: '<yellow>Return to Lobby'
   lobby-bed-lore:
@@ -206,3 +259,368 @@ scoreboard:
     - '{team8}'
     - ''
     - '<yellow>{serverIp}'
+# ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
+rules:
+  currency:
+    emerald: 'Emerald'
+    diamond: 'Diamond'
+    heavy_core: 'Heavy Core'
+    wind_charge: 'Wind Charge'
+    template_shard: 'Template Shard'
+    netherite: 'Netherite Ingot'
+  shard:
+    lore:
+      - '<gray>Craft 3 shards at the shop into <yellow>1 random basic template'
+      - '<dark_gray>Protection / Sharpness / Archery / Efficiency'
+  key:
+    name: '<gold>Public Crate Key'
+    lore:
+      - '<gray>Right-click a supply crate: refills it as a <yellow>rare crate'
+  template:
+    protection:
+      name: '<aqua>Protection Template'
+      desc:
+        - '<gray>Apply to one armor piece: gains <white>Protection I'
+        - '<gray>can be raised to Protection VII'
+      lore:
+        - '<gray>Use at the Smithing Table on an armor piece'
+    sharpness:
+      name: '<aqua>Sharpness Template'
+      desc:
+        - '<gray>Apply to a sword / axe / spear: gains <white>Sharpness I'
+        - '<gray>can be raised to Sharpness VII'
+      lore:
+        - '<gray>Use at the Smithing Table on a sword, axe or spear'
+    archery:
+      name: '<aqua>Archery Template'
+      desc:
+        - '<gray>Apply to a bow: gains <white>Infinity + Power I'
+        - '<gray>Power can be raised to VII'
+      lore:
+        - '<gray>Use at the Smithing Table on a bow'
+    efficiency:
+      name: '<aqua>Efficiency Template'
+      desc:
+        - '<gray>Apply to a pickaxe: gains <white>Efficiency I'
+        - '<gray>can be raised to Efficiency VII'
+      lore:
+        - '<gray>Use at the Smithing Table on a pickaxe'
+    maul:
+      name: '<gold>Maul Template'
+      desc:
+        - '<gray>Unlocks the mace upgrade tree'
+        - '<gray>Sharpness / Density / Breach lines can all progress'
+      lore:
+        - '<gray>Use at the Smithing Table on a mace'
+    wind_burst:
+      name: '<gold>Wind Burst Template'
+      desc:
+        - '<gray>Unlocks the Wind Burst line for a mace'
+        - '<gray>only applies to an already unlocked mace'
+      lore:
+        - '<gray>Use at the Smithing Table on an unlocked mace'
+    harness:
+      name: '<gold>Harness Template'
+      desc:
+        - '<gray>Binds and strengthens your team''s ghast harness'
+        - '<gray>max 2 bindings per team'
+      lore:
+        - '<gray>Right-click your ghast and upgrade the harness in the shop'
+    crossbow:
+      name: '<aqua>Crossbow Template'
+      desc:
+        - '<gray>Apply to a crossbow: gains <white>Quick Charge I'
+      lore:
+        - '<gray>Use at the Smithing Table on a crossbow'
+  enchant:
+    protection: 'Protection'
+    sharpness: 'Sharpness'
+    power: 'Power'
+    infinity: 'Infinity'
+    unbreaking: 'Unbreaking'
+    efficiency: 'Efficiency'
+    quick_charge: 'Quick Charge'
+    piercing: 'Piercing'
+    density: 'Density'
+    breach: 'Breach'
+    wind_burst: 'Wind Burst'
+  tier:
+    label: 'T{0} {1}'
+    t0: 'Plain'
+    t1: 'Upgrade I'
+    t2: 'Upgrade II'
+    t3: 'Upgrade III'
+    t4: 'Upgrade IV'
+    t5: 'Upgrade V'
+    t6: 'Upgrade VI'
+    t7: 'Upgrade VII'
+  unique:
+    catapult:
+      name: '<yellow>Catapult'
+      lore:
+        - '<gray>Right-click: launch yourself in the direction you look'
+        - '<dark_gray>20 s cooldown'
+    rapid_crossbow:
+      name: '<yellow>Rapid-fire Crossbow'
+      lore:
+        - '<gray>Reloads itself after every shot'
+        - '<dark_gray>uses arrows from your inventory'
+    teleport_hook:
+      name: '<yellow>Teleportation Hook'
+      lore:
+        - '<gray>Cast to mark a spot, reel in to teleport there'
+        - '<dark_gray>15 s cooldown'
+      marked: '<green>Spot marked: reel in again to teleport'
+      no-spot: '<red>No spot marked yet! Wait for the hook to land'
+    heavy_crossbow:
+      name: '<yellow>Heavy Crossbow'
+      lore:
+        - '<gray>Straight-flying arrows with high damage'
+        - '<dark_gray>slow to fire'
+    cannon:
+      name: '<yellow>Core Cannon'
+      lore:
+        - '<gray>Hold right-click to charge, then fire a fireball'
+        - '<dark_gray>legacy item'
+      charging: '<gold>Charging...'
+    carry: '<red>You can carry at most {0} unique item(s)'
+    cooldown: '<yellow>{0} <gray>is cooling down: <red>{1} s'
+    disabled: '<red>This item has been disabled by an admin'
+  harness:
+    name: '<gold>Ghast Harness'
+    tier: '<gray>Current: <yellow>T{0} <dark_gray>({1})'
+    bindings: '<gray>Team bindings <yellow>{0}<gray>/<yellow>{1}'
+    next: '<gray>Next: <yellow>{1}'
+    need-template: '<gray>The first binding needs 1 Harness Template'
+    locked: '<red>The harness cannot be removed or swapped'
+    not-yours: '<red>This is not your team''s ghast'
+    max-bindings: '<red>Your team already has the maximum of 2 harness bindings'
+    upgraded: '<green>Harness upgraded to T{0}: {1}'
+    effect:
+      t0: 'Not bound'
+      t1: 'Speed +25%'
+      t2: 'Speed +50%'
+      t3: 'Speed +100%'
+      t4: 'Speed +100% and slow regeneration'
+  forge:
+    title: '<dark_gray>Smithing Table'
+    info: '<yellow>How forging works'
+    info-lore:
+      - '<gray>Put an <yellow>upgrade template <gray>on the left and the <yellow>item <gray>in the middle'
+      - '<gray>click the result on the right to upgrade'
+      - '<gray>The template is consumed once; later upgrades only cost materials'
+      - '<red>Bound items cannot be traded and are kept on death'
+    slot-template: '<yellow>Template slot'
+    slot-equipment: '<yellow>Equipment slot'
+    slot-material: '<yellow>Required materials'
+    material-from-inventory: '<dark_gray>taken from your inventory'
+    result: '<gray>Result: <yellow>T{0} <dark_gray>({1})'
+    consumes-template: '<red>Consumes 1 template'
+    bound-lore:
+      - '<red>Bound to an upgrade route: cannot be dropped, stored in chests or lost on death'
+    click-upgrade: '<green>Click to upgrade'
+    netherite-option-lore:
+      - '<gray>Optional: pay 1 extra Netherite Ingot to upgrade the material to netherite'
+    netherite-on: '<green>Material upgrade: on'
+    netherite-off: '<gray>Material upgrade: off'
+    pick-line: '<yellow>Use the buttons below to advance each line'
+    need-wind-unlock: '<gray>Requires the Wind Burst template first'
+    need-mace-unlock: '<gray>Unlock the mace with a Maul Template first'
+    already-bound: '<red>This mace is already unlocked'
+    wrong-item: '<red>This template cannot be used on this item'
+    put-template: '<gray>Put an upgrade template on the left'
+    put-equipment: '<gray>Put the item to upgrade in the middle'
+    max: '<green>Already at the highest tier'
+    not-a-template: '<red>Only upgrade templates go in this slot'
+    not-upgradable: '<red>This item cannot be upgraded'
+    owner: '<dark_gray>Bound to: <gray>{0}'
+    done: '<green>Forged: T{0} {1}'
+    line:
+      maul_sharpness: 'Sharpness line'
+      maul_density: 'Density line'
+      maul_breach: 'Breach line'
+      maul_wind_burst: 'Wind Burst line'
+  shop:
+    title: '<dark_gray>Core Shop'
+    info: '<yellow>Your materials'
+    info-lore:
+      - '<gray>Your in-game currencies and materials'
+    carry: '<dark_gray>Carry limit {0}'
+    unique-limit: '<gray>Unique items <yellow>{0}<gray>/<yellow>{1}'
+    limit: '<gray>Bought by your team <yellow>{0}<gray>/<yellow>{1}'
+    unlimited: '<gray>Bought by your team <yellow>{0}'
+    click-buy: '<green>Click to buy'
+    preview-only: '<gray>You can buy once the game starts'
+    team-chest: '<gold>Team Chest'
+    team-chest-lore:
+      - '<gray>Click to open your team''s shared chest'
+    need-team: '<red>Templates can be bought once teams are set'
+    shard-craft: '<yellow>Craft Template'
+    shard-craft-lore: '<gray>Use 3 shards (you have {1}) to craft <yellow>1 random basic template'
+    forge-lore:
+      - '<gray>Click to open the Smithing Table'
+      - '<gray>upgrade your gear with templates'
+    extras: '<gold>Extras'
+    extras-lore:
+      - '<gray>Legacy items and upgrades'
+    back: '<yellow>Back'
+    back-lore:
+      - '<gray>Return to the shop'
+    not-enough: '<red>Not enough materials, missing: <yellow>{0}'
+    bought: '<green>Bought: <yellow>{item}'
+    limit-reached: '<red>Your team has reached its limit of {1} for {0}'
+    carry-reached: '<red>The carry limit for {0} is {1}'
+    craft-need: '<red>You need {0} template shards (you have {1})'
+    craft-done: '<green>Crafted: <yellow>{item}'
+    maxed: '<gray>Already at the highest level'
+  extra:
+    arrow_maker:
+      name: '<yellow>Arrow Maker'
+      lore:
+        - '<gray>Turns 1 log into 5 arrows'
+      need-log: '<red>You need 1 log'
+    shield:
+      name: '<yellow>Shield'
+      lore:
+        - '<gray>Hard Shield then Alloy Shield'
+    shovel:
+      name: '<yellow>Iron Shovel'
+      lore:
+        - '<gray>Silk Touch'
+    cannon:
+      name: '<yellow>Core Cannon'
+      lore:
+        - '<gray>Charge and fire a fireball'
+    chest_enchant_special:
+      name: '<yellow>Chestplate Reinforcement'
+      lore:
+        - '<gray>Projectile Protection III + Blast Protection III'
+    chest_enchant_specialized:
+      name: '<yellow>Chestplate Specialization'
+      lore:
+        - '<gray>Protection IV'
+    soul_health:
+      name: '<yellow>Ghast Health'
+      lore:
+        - '<gray>+20 max health for your team''s ghasts'
+    soul_armor:
+      name: '<yellow>Ghast Armor'
+      lore:
+        - '<gray>+1 armor level for your team''s ghasts'
+    need-ghast: '<red>Open the shop by right-clicking your ghast first'
+    bought: '<green>Bought: <yellow>{item}'
+    chest_enchant:
+      need-chestplate: '<red>You need a chestplate first'
+    hard_shield:
+      name: '<yellow>Hard Shield'
+      lore:
+        - '<gray>-15% damage, a further -30% from projectiles'
+    alloy_shield:
+      name: '<gold>Alloy Shield'
+      lore:
+        - '<gray>-25% damage, a further -40% from projectiles and explosions'
+  crate:
+    key-used: '<green>Key used: this crate has been refilled as a rare crate'
+    key-wrong-block: '<red>The key only works on supply crates'
+  build:
+    ghast-protected: '<red>Blocks are protected around the ghast spawn'
+    enemy-spawn: '<red>You cannot place blocks near an enemy spawn'
+    banned: '<red>This block is not allowed during a game'
+    not-destructible: '<red>This map block cannot be broken'
+    grace: '<yellow>The border has shrunk: buildings outside it are removed in {0} s, move to safety'
+    cleared-outside: '<gray>Removed {0} building blocks outside the border'
+  death:
+    killer-drops: '<green>{0} dropped: <yellow>{1}'
+  kill:
+    unique-reward: '<gold>Kill reward: {item}'
+    shard-reward: '<gold>Kill reward: 1 Template Shard'
+  result:
+    title: '<dark_gray>Game Result'
+    draw: '<gray>Draw'
+    winner: '<gray>wins'
+    duration: '<gray>Duration {0}m {1}s'
+    team: '<gray>'
+    team-ghasts: '<gray>Ghasts alive: <yellow>{0}'
+    kills: '<gray>Kills: <yellow>{0}'
+    deaths: '<gray>Deaths: <yellow>{0}'
+    ghast-damage: '<gray>Ghast damage: <yellow>{0}'
+    templates: '<gray>Templates used: <yellow>{0}'
+  trade:
+    blocked-drop: '<red>Items bound to an upgrade route cannot be dropped'
+    blocked-chest: '<red>Items bound to an upgrade route cannot be put into chests'
+  ghast:
+    armor-level: '<yellow>Armor level: <red>{0}'
+    skills-disabled: '<red>Ghast skills are disabled'
+  freeze:
+    on: '<yellow>The match has been frozen by an admin'
+    off: '<green>The match has been resumed'
+  spectator:
+    join: '<yellow>Your team has been eliminated: you are now spectating. Use <green>/gw leave <yellow>to leave'
+  preview:
+    item-name: '<yellow>Shop Preview / Rules'
+    item-lore:
+      - '<gray>Right-click: preview the shop'
+      - '<gray>/gw rules: how to play'
+  help:
+    currencies: 'In-game currencies:'
+    page-hint: '<dark_gray>Type <yellow>/gw rules <gray>for the other pages ({0}/4)'
+  page-1:
+    - '<gold>━━━━━━ <yellow>Rules 1/4: Goal <gold>━━━━━━'
+    - '<gray>Protect your ghast and destroy every other team''s ghasts to win'
+    - '<gray>A team whose ghasts are all destroyed is eliminated and starts spectating'
+  page-2:
+    - '<gold>━━━━━━ <yellow>Rules 2/4: Resources <gold>━━━━━━'
+    - '<gray>Mine emeralds and diamonds; heavy cores and wind charges lie in the center'
+    - '<gray>Supply crates come in normal / rare / center tiers; each team starts with 1 key'
+    - '<gray>On death you drop half your resources and 1 random piece of gear'
+  page-3:
+    - '<gold>━━━━━━ <yellow>Rules 3/4: Progression <gold>━━━━━━'
+    - '<gray>Right-click your ghast or a furnace to open the core shop: gear, materials and templates'
+    - '<gray>Right-click a Smithing Table: template + item + materials, one route per item'
+    - '<gray>Craft 3 template shards into 1 random basic template'
+  page-4:
+    - '<gold>━━━━━━ <yellow>Rules 4/4: Border and unique items <gold>━━━━━━'
+    - '<gray>The border shrinks 6 times; outside it you take damage and ore stops respawning'
+    - '<gray>Carry at most 1 unique item: Catapult, Rapid-fire Crossbow, Teleportation Hook, Heavy Crossbow'
+    - '<gray>You are invulnerable for 5 seconds after respawning'
+  # Lifetime stats across all servers (/gw stats, when not in a game)
+  lifetime:
+    title: '<gold>━━━━ <yellow>Lifetime stats of {0} <gold>━━━━'
+    games: '<yellow>Games <white>{0} <gray>· <yellow>Wins <white>{1}'
+    kd: '<yellow>Kills / Deaths <white>{0} / {1} <gray>(K/D {2})'
+    damage: '<yellow>Ghast damage <white>{0}'
+    misc: '<yellow>Resources <white>{0} <gray>· <yellow>Upgrades <white>{1} <gray>· <yellow>Airdrops <white>{2} <gray>· <yellow>Ghast rides <white>{3}'
+    time: '<yellow>Time played <white>{0} min'
+    none: '<red>No lifetime stats for {0} yet (finish a game first)'
+    unavailable: '<red>Cross-server stats are disabled or unreachable; lifetime stats cannot be shown'
+  # Game replay (Rule 14-8)
+  replay:
+    player-only: '<red>Replays play inside the arena world; run /gw admin replay <game id> as a player'
+    disabled: '<red>Replays are disabled (replay.enabled=false) or the replay folder is not usable'
+    not-found: '<red>No replay found for game <yellow>{0}'
+    loading: '<gray>Loading replay <yellow>{0} …'
+    corrupt: '<red>Replay <yellow>{0} <red>is damaged and cannot be read'
+    arena-busy: '<red>The arena <yellow>{0} <red>of this replay is not loaded, disabled or in use; wait until it is idle'
+    list-empty: '<gray>There are no replays yet (one is saved after every game)'
+    list-header: '<gold>==== Replays available ({0}) ===='
+    list-line: '<yellow>/gw admin replay <gray>{0}'
+    list-more: '<gray>… {0} older replays not shown'
+    started: '<green>Playing replay <yellow>{0} <green>(arena: {1})'
+    controls: '<gray>Hotbar: ← back 10 s · clock pause / resume · sugar change speed · → forward 10 s · compass follow a player · barrier leave'
+    stopped: '<green>Left the replay'
+    finished: '<yellow>The replay reached its end; click the clock to play again or the barrier to leave'
+    paused: '<yellow>Replay paused'
+    resumed: '<green>Replay resumed'
+    speed-changed: '<yellow>Replay speed: x{0}'
+    nothing-to-follow: '<red>There is no player to follow on screen right now'
+    follow-on: '<green>Following <yellow>{0}<green>; click the compass again to stop following'
+    follow-off: '<gray>Stopped following'
+    ended-arena-busy: '<red>The arena is needed for a new game; the replay was closed'
+    bar: '<yellow>Replay <white>{0} <gray>/ {1} <dark_gray>│ <yellow>Speed x{2} <dark_gray>│ <gray>{3}'
+    paused-word: '<red>paused'
+    item-back: '<yellow>Back 10 seconds'
+    item-toggle: '<yellow>Pause / resume'
+    item-speed: '<yellow>Change speed <gray>(now x{0})'
+    item-forward: '<yellow>Forward 10 seconds'
+    item-stop: '<red>Leave the replay'
+    item-follow: '<yellow>Follow the next player'

@@ -6,258 +6,189 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
 import top.sparkpixel.hgw.HappyGhastWar;
+import top.sparkpixel.hgw.game.core.ShrinkPlan;
+import top.sparkpixel.hgw.game.team.Team;
+import top.sparkpixel.hgw.lifecycle.TaskScope;
 import top.sparkpixel.hgw.util.SoundUtil;
 import top.sparkpixel.hgw.util.Text;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
+/**
+ * Circle shrink executor: advances the radius per {@link ShrinkPlan}, maintains the visual world border, and applies outside-circle damage.
+ * <p>
+ * Rule mapping:
+ * <ul>
+ *   <li>4.2 Outside-circle damage is applied at the configured interval (default every 2 seconds) and increases with each stage;</li>
+ *   <li>4.3 When a ghast is outside the circle, send a migration warning to its team.</li>
+ * </ul>
+ * All tasks are registered on the arena's {@link TaskScope}; {@link #stopShrinking()} only broadcasts "shrink stopped" when the arena is still in a game,
+ * and only resets the world border when the world is still loaded (audit H-23).
+ */
 public class AdvancedCircleShrinker {
+
+    private static final int GHAST_WARNING_INTERVAL_MS = 5000;
 
     private final JavaPlugin plugin;
     private final Arena arena;
+    private final TaskScope tasks;
     private final CircleShrinker circleShrinker;
-    private boolean isActive;
-    private boolean shrinkAnimation;
+    private final List<org.bukkit.scheduler.BukkitTask> ownTasks = new ArrayList<>();
+
+    private boolean active;
+    private ShrinkPlan plan;
     private double damagePerSecond;
-    private boolean restarting; // 重启缩圈时抑制"缩圈已停止"误报
-    private int shrinkTaskId;
-    private int damageTaskId;
-    private int animationTaskId;
+    private double stepPerStage;
+    private long lastGhastWarning;
 
     private final Set<UUID> damageCooldown = new HashSet<>();
 
-    /** 缩圈范围可视化：所在世界自带的世界边界（正方形近似圆形边界，伤害为 0） */
+    /** Shrink area visualization: the world's own world border (a square approximating the circular border, with 0 damage) */
     private WorldBorder border;
 
-    /**
-     * 构造函数
-     * @param plugin 插件主类
-     * @param center 中心位置
-     * @param initialRadius 初始半径
-     * @param arena 所属场地（用于按玩家语言广播消息）
-     */
-    public AdvancedCircleShrinker(JavaPlugin plugin, Location center, double initialRadius,
-                                  Arena arena) {
+    public AdvancedCircleShrinker(JavaPlugin plugin, Location center, double initialRadius, Arena arena) {
         this.plugin = plugin;
         this.arena = arena;
+        this.tasks = arena.getTasks();
         this.circleShrinker = new CircleShrinker(center, initialRadius);
-        this.isActive = false;
-        this.shrinkAnimation = true;
-        this.damagePerSecond = 1.0; // 默认每秒1点伤害
-
-        // 开局即用世界边界标出初始缩圈范围，方便玩家参考
+        // Mark the initial shrink area with the world border at game start for player reference
         updateBorder();
     }
 
     /**
-     * 开始缩圈过程
-     * @param targetRadius 目标半径
-     * @param shrinkDuration 缩圈持续时间（秒）
-     * @param damagePerSecond 每秒伤害（对圈外生物）
+     * Start shrinking according to the plan.
+     *
+     * @param plan                shrink plan
+     * @param damagePerSecond     base outside-circle damage (rule 4.2: 1 point every 2 seconds -> interval determined by parameter)
+     * @param damageIntervalTicks damage application interval (ticks), default 40
+     * @param stepPerStage        damage increment multiplier per stage entered (rule 4.2 "gradually increase")
      */
-    public void startShrinking(double targetRadius, int shrinkDuration, double damagePerSecond) {
-        if (isActive) {
-            restarting = true;
-            stopShrinking();
-            restarting = false;
-        }
-
-        this.isActive = true;
+    public void startShrinking(ShrinkPlan plan, double damagePerSecond, int damageIntervalTicks, double stepPerStage) {
+        stopShrinking();
+        this.plan = plan;
+        this.active = true;
         this.damagePerSecond = Math.max(0, damagePerSecond);
+        this.stepPerStage = Math.max(0, stepPerStage);
 
-        // 计算缩圈速度（每tick减少的半径）
-        double totalShrinkAmount = circleShrinker.getRadius() - targetRadius;
-        double shrinkPerTick = totalShrinkAmount / (shrinkDuration * 20); // 20 ticks = 1秒
+        World world = circleShrinker.getCenter().getWorld();
+        if (world == null) {
+            active = false;
+            return;
+        }
+        // Mark the initial shrink area with the world border at game start
+        updateBorder();
 
-        // 启动缩圈任务
-        shrinkTaskId = new BukkitRunnable() {
-            @Override
-            public void run() {
-                // 游戏已结束（结算/重置中）：冻结缩圈，边界由 init() 的 stopShrinking 复位
-                if (arena.status != Arena.GameStatus.PLAYING) {
-                    cancel();
-                    return;
-                }
-
-                boolean reachedTarget = circleShrinker.shrinkTo(targetRadius, shrinkPerTick);
-                updateBorder();
-
-                if (reachedTarget) {
-                    cancel();
-                    // 缩圈完成后停止相关任务
-                    if (damagePerSecond == 0) {
-                        stopShrinking();
-                    }
-                }
+        // Advance the radius per the plan every tick
+        ownTasks.add(tasks.runTaskTimer(() -> {
+            // Radius does not advance while the game is frozen (rule 14-8)
+            if (!active || arena.status != Arena.GameStatus.PLAYING || !isWorldLoaded() || arena.isFrozen()) {
+                return;
             }
-        }.runTaskTimer(plugin, 0L, 1L).getTaskId(); // 每tick执行一次
+            circleShrinker.setRadius(plan.currentRadius());
+            updateBorder();
+        }, 1L, 1L));
 
-        // 如果设置了伤害，启动伤害任务
-        if (damagePerSecond > 0) {
-            startDamageTask();
+        // Outside-circle damage
+        int interval = Math.max(20, damageIntervalTicks);
+        if (this.damagePerSecond > 0) {
+            ownTasks.add(tasks.runTaskTimer(this::applyOutsideDamage, interval, interval));
         }
 
-        // 如果启用了动画，启动动画任务
-        if (shrinkAnimation) {
-            startAnimationTask();
-        }
+        // Border animation (one ring of particles every 2 ticks)
+        ownTasks.add(tasks.runTaskTimer(this::animateBorder, 0L, 2L));
 
-        // 播放开始音效
         broadcastSound("shrink-start", Sound.ENTITY_WITHER_SPAWN, 1.0f, 1.0f);
         broadcastMessageKey("border.shrink-start");
     }
 
-    /**
-     * 停止所有缩圈相关任务
-     */
+    /** Stop all shrink-related tasks and reset the world border */
     public void stopShrinking() {
-        isActive = false;
-
-        // 取消所有任务
-        if (shrinkTaskId != 0) {
-            plugin.getServer().getScheduler().cancelTask(shrinkTaskId);
-            shrinkTaskId = 0;
+        boolean wasActive = active;
+        active = false;
+        for (org.bukkit.scheduler.BukkitTask task : ownTasks) {
+            tasks.cancel(task);
         }
-
-        if (damageTaskId != 0) {
-            plugin.getServer().getScheduler().cancelTask(damageTaskId);
-            damageTaskId = 0;
-        }
-
-        if (animationTaskId != 0) {
-            plugin.getServer().getScheduler().cancelTask(animationTaskId);
-            animationTaskId = 0;
-        }
-
-        // 清空调息列表
+        ownTasks.clear();
         damageCooldown.clear();
-
-        // 复位世界边界可视化
         resetBorder();
-
-        // 播放结束音效（重启缩圈时不广播"已停止"）
-        if (!restarting) {
+        if (wasActive && arena.status == Arena.GameStatus.PLAYING) {
             broadcastSound("shrink-stop", Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
             broadcastMessageKey("border.shrink-stop");
         }
     }
 
-    /**
-     * 启动伤害任务
-     */
-    private void startDamageTask() {
-        damageTaskId = new BukkitRunnable() {
-            @Override
-            public void run() {
-                // 游戏已结束就不再施加缩圈伤害/发送圈外警告（结算阶段 15 秒内旧任务会继续跑）
-                if (!isActive || arena.status != Arena.GameStatus.PLAYING) {
-                    cancel();
-                    return;
-                }
+    private void applyOutsideDamage() {
+        damageCooldown.clear();
+        if (!active || arena.status != Arena.GameStatus.PLAYING || plan == null || !isWorldLoaded() || arena.isFrozen()) {
+            return;
+        }
+        World world = circleShrinker.getCenter().getWorld();
+        double damage = damagePerSecond * plan.damageMultiplier(stepPerStage);
+        // Rule 4.3: ghasts outside the circle "should take extra damage or receive a forced-migration warning" -- do both; multiplier is configurable (0 = no extra damage)
+        double ghastMultiplier = Math.max(0, ((HappyGhastWar) plugin).getConfig().getDouble("shrink.ghast-outside-damage-multiplier", 2.0));
+        for (Entity entity : new ArrayList<>(world.getEntities())) {
+            if (!(entity instanceof LivingEntity living) || !living.isValid() || living.isDead()) {
+                continue;
+            }
+            if (damageCooldown.contains(living.getUniqueId()) || !circleShrinker.isOutsideCircle(living)) {
+                continue;
+            }
+            damageCooldown.add(living.getUniqueId());
 
-                // 获取圈外所有生物
-                List<Entity> outsideEntities = getOutsideLivingEntities();
-
-                for (Entity entity : outsideEntities) {
-                    if (entity instanceof LivingEntity living) {
-                        UUID uuid = living.getUniqueId();
-
-                        // 检查冷却
-                        if (damageCooldown.contains(uuid)) {
-                            continue;
-                        }
-
-                        // 施加伤害
-                        living.damage(damagePerSecond);
-
-                        // 添加冷却（防止一tick内多次伤害）
-                        damageCooldown.add(uuid);
-
-                        // 给玩家发送警告
-                        if (living instanceof Player player) {
-                            double distance = circleShrinker.getDistanceToCircleEdge(player);
-                            String message = HappyGhastWar.language.getContent("border.outside-damage")
-                                    .replace("{damage}", String.format("%.1f", damagePerSecond))
-                                    .replace("{distance}", String.format("%.1f", Math.max(0, distance)));
-                            Text.send(player, message);
-
-                            // 屏幕抖动效果
-                            SoundUtil.play(player, "border-damage", Sound.ENTITY_GENERIC_HURT, 1.0f, 1.0f);
+            if (living instanceof Player player) {
+                living.damage(damage);
+                double distance = circleShrinker.getDistanceToCircleEdge(player);
+                String message = ((HappyGhastWar) plugin).getLanguage(player).getContent("border.outside-damage")
+                        .replace("{damage}", String.format("%.1f", damage))
+                        .replace("{distance}", String.format("%.1f", Math.max(0, distance)));
+                Text.send(player, message);
+                SoundUtil.play(player, "border-damage", Sound.ENTITY_GENERIC_HURT, 1.0f, 1.0f);
+            } else if (living instanceof HappyGhast ghast) {
+                living.damage(damage * ghastMultiplier);
+                if (System.currentTimeMillis() - lastGhastWarning >= GHAST_WARNING_INTERVAL_MS) {
+                    lastGhastWarning = System.currentTimeMillis();
+                    for (Team team : arena.getTeams()) {
+                        for (top.sparkpixel.hgw.ghast.GameGhast gameGhast : team.getGhasts()) {
+                            if (gameGhast.getHappyGhast().equals(ghast)) {
+                                for (Player member : team.getPlayers()) {
+                                    Text.send(member, ((HappyGhastWar) plugin).getLanguage(member).getContent("border.ghast-outside")
+                                            .replace("{0}", team.getTeams().getColor())
+                                            .replace("{1}", team.getTeams().getDisplayName()));
+                                }
+                            }
                         }
                     }
                 }
-
-                // 清空调息，准备下一轮
-                damageCooldown.clear();
-            }
-        }.runTaskTimer(plugin, 20L, 20L).getTaskId(); // 每秒执行一次
-    }
-
-    /**
-     * 启动边界动画任务
-     */
-    private void startAnimationTask() {
-        animationTaskId = new BukkitRunnable() {
-            private int angle = 0;
-
-            @Override
-            public void run() {
-                if (!isActive || arena.status != Arena.GameStatus.PLAYING) {
-                    cancel();
-                    return;
-                }
-
-                World world = circleShrinker.getCenter().getWorld();
-                double radius = circleShrinker.getRadius();
-
-                // 每5度显示一个粒子
-                for (int i = 0; i < 72; i++) { // 72 * 5 = 360度
-                    double currentAngle = Math.toRadians(angle + i * 5);
-
-                    // 计算边界位置
-                    Location center = circleShrinker.getCenter();
-                    double x = center.getX() + Math.cos(currentAngle) * radius;
-                    double y = center.getY() + 1; // 离地面1格高
-                    double z = center.getZ() + Math.sin(currentAngle) * radius;
-
-                    Location particleLoc = new Location(world, x, y, z);
-
-                    // 显示粒子效果
-                    world.spawnParticle(Particle.CLOUD, particleLoc, 1, 0, 0, 0, 0);
-
-                }
-
-                angle = (angle + 1) % 360;
-            }
-        }.runTaskTimer(plugin, 0L, 2L).getTaskId(); // 每2tick执行一次
-    }
-
-    /**
-     * 获取圈外所有生物实体
-     */
-    private List<Entity> getOutsideLivingEntities() {
-        List<Entity> outsideEntities = new ArrayList<>();
-        World world = circleShrinker.getCenter().getWorld();
-
-        for (Entity entity : world.getEntities()) {
-            if (entity instanceof LivingEntity && !entity.isDead()) {
-                if (circleShrinker.isOutsideCircle(entity)) {
-                    outsideEntities.add(entity);
-                }
+            } else {
+                living.damage(damage);
             }
         }
-
-        return outsideEntities;
     }
 
-    /**
-     * 向所有圈内玩家广播消息（按玩家语言）
-     */
+    private void animateBorder() {
+        if (!active || arena.status != Arena.GameStatus.PLAYING || !isWorldLoaded()) {
+            return;
+        }
+        World world = circleShrinker.getCenter().getWorld();
+        double radius = circleShrinker.getRadius();
+        Location center = circleShrinker.getCenter();
+        for (int i = 0; i < 72; i++) { // One particle every 5 degrees
+            double angle = Math.toRadians(i * 5);
+            double x = center.getX() + Math.cos(angle) * radius;
+            double z = center.getZ() + Math.sin(angle) * radius;
+            world.spawnParticle(Particle.CLOUD, new Location(world, x, center.getY() + 1, z), 1, 0, 0, 0, 0);
+        }
+    }
+
     private void broadcastMessageKey(String key) {
         HappyGhastWar ghastWarPlugin = (HappyGhastWar) plugin;
         for (Player player : circleShrinker.getPlayersInsideCircle()) {
@@ -265,9 +196,6 @@ public class AdvancedCircleShrinker {
         }
     }
 
-    /**
-     * 向所有圈内玩家播放音效（音效可经 config.yml 的 sounds.<key> 配置）
-     */
     private void broadcastSound(String key, Sound fallback, float volume, float pitch) {
         Sound sound = SoundUtil.get(key, fallback);
         for (Player player : circleShrinker.getPlayersInsideCircle()) {
@@ -275,14 +203,21 @@ public class AdvancedCircleShrinker {
         }
     }
 
+    private boolean isWorldLoaded() {
+        World world = circleShrinker.getCenter().getWorld();
+        return world != null && org.bukkit.Bukkit.getWorld(world.getName()) != null;
+    }
+
     /**
-     * 用 MC 世界边界可视化当前缩圈范围（世界边界是正方形，这里以圆的直径近似）：
-     * 伤害设为 0，仅作参考显示，圈外伤害仍由缩圈器自身的伤害任务施加。
+     * Visualize the current shrink area with the world border (the world border is a square, approximated using the circle's diameter):
+     * damage is set to 0 for display only; outside-circle damage is applied by the damage task.
      */
     private void updateBorder() {
         World world = circleShrinker.getCenter().getWorld();
-        if (world == null) return;
-        if (border == null) {
+        if (world == null || !isWorldLoaded()) {
+            return;
+        }
+        if (border == null || !border.getWorld().equals(world)) {
             border = world.getWorldBorder();
         }
         border.setDamageAmount(0);
@@ -290,46 +225,49 @@ public class AdvancedCircleShrinker {
         border.setSize(circleShrinker.getRadius() * 2);
     }
 
-    /** 复位世界边界为该世界默认状态 */
+    /** Reset the world border to the world's default state; discard the reference directly if the world is unloaded */
     private void resetBorder() {
-        if (border != null) {
-            border.reset();
-            border = null;
+        if (border == null) {
+            return;
         }
+        World world = border.getWorld();
+        if (world != null && org.bukkit.Bukkit.getWorld(world.getName()) != null) {
+            try {
+                border.reset();
+            } catch (RuntimeException ignored) {
+                // World is unloading
+            }
+        }
+        border = null;
     }
 
-    /**
-     * 检测玩家是否在圈外（快捷方法）
-     */
+    /** Check whether the player is outside the circle */
     public boolean isPlayerOutside(Player player) {
         return circleShrinker.isPlayerOutsideCircle(player);
     }
 
-    /**
-     * 获取当前圈信息
-     */
+    /** Get current circle info */
     public String getStatus() {
         return circleShrinker.getInfo();
     }
 
-    /**
-     * 获取基础缩圈器
-     */
     public CircleShrinker getCircleShrinker() {
         return circleShrinker;
     }
 
-    /**
-     * 是否正在缩圈
-     */
+    /** Whether shrinking is active */
     public boolean isActive() {
-        return isActive;
+        return active;
     }
 
-    /**
-     * 设置是否启用动画
-     */
-    public void setAnimationEnabled(boolean enabled) {
-        this.shrinkAnimation = enabled;
+    /** Number of live tasks currently registered by this executor (used by doctor) */
+    public int activeTaskCount() {
+        int n = 0;
+        for (org.bukkit.scheduler.BukkitTask task : ownTasks) {
+            if (!task.isCancelled()) {
+                n++;
+            }
+        }
+        return n;
     }
 }

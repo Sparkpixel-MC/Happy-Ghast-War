@@ -33,6 +33,9 @@ public class Party {
     private BukkitTask cleanupTask;
     public String partyName;
 
+    /** Rule 5.3: a party has at most 8 members */
+    public static final int MAX_SIZE = 8;
+
     public Party(Player leader) {
         this.partyId = UUID.randomUUID();
         this.leader = leader;
@@ -41,42 +44,49 @@ public class Party {
         this.partyChatEnabled = ConcurrentHashMap.newKeySet();
         this.partyName = leader.getName() + "'s Party";
 
-        // 添加队长为成员
+        // Add the leader as a member
         members.put(leader.getUniqueId(), PartyRole.LEADER);
 
-        // 启动清理任务
+        // Start the cleanup task
         startCleanupTask();
     }
 
 
 
     /**
-     * 邀请玩家加入队伍
+     * Invite a player to join the party
      */
     public boolean invitePlayer(Player inviter, Player target) {
-        // 检查目标是否已经在队伍中
+        // Check whether the target is already in the party
         if (isMember(target)) {
             Text.send(inviter, "<red>" + target.getName() + " 已经在队伍中!");
             return false;
         }
 
-        // 检查目标是否已经有待处理的邀请
+        // Check whether the target already has a pending invite
         if (pendingInvites.containsKey(target.getUniqueId())) {
             Text.send(inviter, "<yellow>" + target.getName() + " 已经有待处理的邀请!");
             return false;
         }
 
-        // 创建邀请
+        // Rule 5.3: a party has at most 8 members (configurable via party.max-size)
+        int max = Math.max(2, HappyGhastWar.getInstance().getConfig().getInt("party.max-size", MAX_SIZE));
+        if (members.size() >= max) {
+            Text.send(inviter, "<red>队伍已满（最多 " + max + " 人）!");
+            return false;
+        }
+
+        // Create the invite
         PartyInvite invite = new PartyInvite(inviter.getUniqueId(), target.getUniqueId(), partyId);
         pendingInvites.put(target.getUniqueId(), invite);
 
-        // 发送消息
+        // Send the message
         String message = HappyGhastWar.getInstance().getLanguage(inviter).getContent("party.invite-sent")
                 .replace("{inviter}", inviter.getName())
                 .replace("{target}", target.getName());
         sendMessageToAll("<green>" + message);
 
-        // 发送邀请消息给目标玩家
+        // Send the invite message to the target player
         String inviteMsg = HappyGhastWar.getInstance().getLanguage(target).getContent("party.invite-received")
                 .replace("{inviter}", inviter.getName())
                 .replace("{party}", partyName);
@@ -84,14 +94,14 @@ public class Party {
         Text.send(target, "<yellow>使用 <green>/party accept " + inviter.getName() + "<yellow> 接受邀请");
         Text.send(target, "<yellow>使用 <red>/party decline " + inviter.getName() + "<yellow> 拒绝邀请");
 
-        // 播放声音（如果支持）
+        // Play the sound (if supported)
         SoundUtil.play(target, "party-notify", Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
 
         return true;
     }
 
     /**
-     * 接受邀请
+     * Accept an invite
      */
     public boolean acceptInvite(Player player) {
         PartyInvite invite = pendingInvites.get(player.getUniqueId());
@@ -100,18 +110,26 @@ public class Party {
             return false;
         }
 
-        // 检查邀请是否过期
-        if (System.currentTimeMillis() - invite.getInviteTime() > 120000) { // 2分钟过期
+        // Check whether the invite has expired
+        if (System.currentTimeMillis() - invite.getInviteTime() > 120000) { // Expires after 2 minutes
             pendingInvites.remove(player.getUniqueId());
             Text.send(player, "<red>邀请已过期!");
             return false;
         }
 
-        // 添加到队伍
+        // The party may have filled up after the invite was sent: validate again on accept
+        int max = Math.max(2, HappyGhastWar.getInstance().getConfig().getInt("party.max-size", MAX_SIZE));
+        if (members.size() >= max) {
+            pendingInvites.remove(player.getUniqueId());
+            Text.send(player, "<red>队伍已满（最多 " + max + " 人）!");
+            return false;
+        }
+
+        // Add to the party
         members.put(player.getUniqueId(), PartyRole.MEMBER);
         pendingInvites.remove(player.getUniqueId());
 
-        // 发送加入消息
+        // Send the join message
         String joinMessage = HappyGhastWar.getInstance().getLanguage(player).getContent("party.player-joined")
                 .replace("{player}", player.getName());
         sendMessageToAll("<green>" + joinMessage);
@@ -120,7 +138,7 @@ public class Party {
     }
 
     /**
-     * 拒绝邀请
+     * Decline an invite
      */
     public boolean declineInvite(Player player) {
         PartyInvite invite = pendingInvites.remove(player.getUniqueId());
@@ -141,16 +159,16 @@ public class Party {
     }
 
     /**
-     * 踢出玩家
+     * Kick a player
      */
     public boolean kickPlayer(Player kicker, String targetName) {
-        // 检查权限
+        // Check permissions
         if (members.get(kicker.getUniqueId()) != PartyRole.LEADER) {
             Text.send(kicker, "<red>只有队长可以踢出队员!");
             return false;
         }
 
-        // 查找目标玩家
+        // Find the target player
         Player target = null;
         for (UUID memberId : members.keySet()) {
             Player member = Bukkit.getPlayer(memberId);
@@ -165,16 +183,16 @@ public class Party {
             return false;
         }
 
-        // 不能踢出自己
+        // Cannot kick yourself
         if (target.getUniqueId().equals(kicker.getUniqueId())) {
             Text.send(kicker, "<red>不能踢出自己!");
             return false;
         }
 
-        // 踢出玩家
+        // Kick the player
         members.remove(target.getUniqueId());
 
-        // 发送消息
+        // Send the message
         String kickMsg = HappyGhastWar.getInstance().getLanguage(kicker).getContent("party.player-kicked")
                 .replace("{player}", target.getName())
                 .replace("{kicker}", kicker.getName());
@@ -186,14 +204,14 @@ public class Party {
     }
 
     /**
-     * 离开队伍
+     * Leave the party
      */
     public boolean leaveParty(Player player) {
-        // 队长离开需要转让队长权限或解散队伍
+        // When the leader leaves, leadership must be transferred or the party disbanded
         if (members.get(player.getUniqueId()) == PartyRole.LEADER) {
-            // 如果有其他成员，转让队长权限
+            // If there are other members, transfer leadership
             if (members.size() > 1) {
-                // 查找第一个其他成员作为新队长
+                // Find the first other member as the new leader
                 for (UUID memberId : members.keySet()) {
                     if (!memberId.equals(player.getUniqueId())) {
                         Player newLeader = Bukkit.getPlayer(memberId);
@@ -206,28 +224,29 @@ public class Party {
             }
         }
 
-        // 移除玩家
+        // Remove the player
         members.remove(player.getUniqueId());
         partyChatEnabled.remove(player.getUniqueId());
 
         String leaveMsg = HappyGhastWar.getInstance().getLanguage(player).getContent("party.player-left")
                 .replace("{player}", player.getName());
         sendMessageToAll("<yellow>" + leaveMsg);
+        cancelCleanupIfIdle();
 
         return true;
     }
 
     /**
-     * 转让队长权限
+     * Transfer leadership
      */
     public boolean transferLeadership(Player currentLeader, String newLeaderName) {
-        // 检查权限
+        // Check permissions
         if (members.get(currentLeader.getUniqueId()) != PartyRole.LEADER) {
             Text.send(currentLeader, "<red>只有队长可以转让权限!");
             return false;
         }
 
-        // 查找新队长
+        // Find the new leader
         Player newLeader = null;
         for (UUID memberId : members.keySet()) {
             Player member = Bukkit.getPlayer(memberId);
@@ -242,7 +261,7 @@ public class Party {
             return false;
         }
 
-        // 转让权限
+        // Transfer leadership
         setLeader(newLeader);
 
         String transferMsg = HappyGhastWar.getInstance().getLanguage(newLeader).getContent("party.leadership-transferred")
@@ -254,25 +273,26 @@ public class Party {
     }
 
     /**
-     * 解散队伍
+     * Disband the party
      */
     public void disband(Player disbander) {
-        // 发送解散消息
+        // Send the disband message (cleanupAll passes null when the plugin is disabled)
         String disbandMsg = HappyGhastWar.getInstance().getLanguage(disbander).getContent("party.disbanded")
-                .replace("{player}", disbander.getName());
+                .replace("{player}", disbander == null ? "-" : disbander.getName());
         sendMessageToAll("<red>" + disbandMsg);
 
-        // 清理所有邀请
+        // Clear all invites
         pendingInvites.clear();
 
-        // 取消清理任务
+        // Cancel the cleanup task
         if (cleanupTask != null) {
             cleanupTask.cancel();
+            cleanupTask = null;
         }
     }
 
     /**
-     * 发送消息给所有成员
+     * Send a message to all members
      */
     public void sendMessageToAll(String message) {
         for (UUID memberId : members.keySet()) {
@@ -284,7 +304,7 @@ public class Party {
     }
 
     /**
-     * 设置新队长
+     * Set the new leader
      */
     private void setLeader(Player newLeader) {
         members.put(leader.getUniqueId(), PartyRole.MEMBER);
@@ -294,19 +314,20 @@ public class Party {
 
 
     /**
-     * 启动邀请清理任务
+     * Start the invite cleanup task
      */
     private void startCleanupTask() {
-        cleanupTask = Bukkit.getScheduler().runTaskTimerAsynchronously(
+        // Main-thread task: cleanup queries players and sends messages, so Bukkit objects must not be touched on an async thread
+        cleanupTask = Bukkit.getScheduler().runTaskTimer(
                 HappyGhastWar.getInstance(),
                 this::cleanupExpiredInvites,
-                20L * 30, // 30秒后开始
-                20L * 30  // 每30秒执行一次
+                20L * 30, // Starts after 30 seconds
+                20L * 30  // Runs once every 30 seconds
         );
     }
 
     /**
-     * 清理过期的邀请
+     * Clean up expired invites
      */
     private void cleanupExpiredInvites() {
         long currentTime = System.currentTimeMillis();
@@ -316,7 +337,7 @@ public class Party {
             Map.Entry<UUID, PartyInvite> entry = iterator.next();
             PartyInvite invite = entry.getValue();
 
-            if (currentTime - invite.getInviteTime() > 120000) { // 2分钟过期
+            if (currentTime - invite.getInviteTime() > 120000) { // Expires after 2 minutes
                 iterator.remove();
 
                 Player target = Bukkit.getPlayer(entry.getKey());
@@ -324,6 +345,15 @@ public class Party {
                     Text.send(target, "<red>组队邀请已过期!");
                 }
             }
+        }
+        cancelCleanupIfIdle();
+    }
+
+    /** When the party is empty and there are no pending invites, the cleanup task has nothing left to do; cancel it to avoid spinning every 30 seconds */
+    private void cancelCleanupIfIdle() {
+        if (cleanupTask != null && members.isEmpty() && pendingInvites.isEmpty()) {
+            cleanupTask.cancel();
+            cleanupTask = null;
         }
     }
 
@@ -356,7 +386,7 @@ public class Party {
     }
 
     public int getMaxSize() {
-        return 8; // 可以配置的最大队伍人数
+        return 8; // Configurable maximum party size
     }
 
     public boolean isMember(Player player) {
@@ -380,7 +410,7 @@ public class Party {
     }
 
     /**
-     * 邀请信息类
+     * Invite information class
      */
     public static class PartyInvite {
         private final UUID inviterId;

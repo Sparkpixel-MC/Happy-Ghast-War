@@ -1,34 +1,68 @@
 package top.sparkpixel.hgw.util;
 
-
 import top.sparkpixel.hgw.HappyGhastWar;
 import top.sparkpixel.hgw.api.ClientDataReceiveEvent;
 import org.bukkit.Bukkit;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
-import java.io.*;
-import java.net.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.BindException;
+import java.net.ConnectException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NoRouteToHostException;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-public class SocketClient extends BukkitRunnable{
+/**
+ * Socket connection to the proxy (HappyGhastWar-Proxy).
+ * <p>
+ * Threading convention: connecting and sending/receiving happen on background threads; all Bukkit events and listener callbacks are dispatched back to the main thread.
+ * <p>
+ * Lifecycle (Audit H-30):
+ * <ul>
+ *   <li>Automatically reconnect after disconnection (fixed-interval attempts; failure logging is rate-limited to avoid log spam);</li>
+ *   <li>Keep-alive and reconnect tasks are registered directly via the scheduler; this class no longer extends BukkitRunnable—
+ *       BukkitRunnable can only be scheduled once, and the old implementation threw IllegalStateException on the second connection;</li>
+ *   <li>Read timeout is disabled by default: the old implementation's 60-second read timeout would drop the connection when the proxy did not reply to a ping.</li>
+ * </ul>
+ * The proxy-side protocol (REGISTER / ping response) is not in this repository — it requires user confirmation.
+ */
+public class SocketClient {
+
+    private static final long KEEPALIVE_TICKS = 30 * 20L;
+
     private final HappyGhastWar plugin;
-    private Socket socket;
-    private BufferedReader reader;
-    private PrintWriter writer;
+    /** Serializes connection setup and close, ensuring only one socket is in use at a time */
+    private final Object connectLock = new Object();
+    private final AtomicBoolean connecting = new AtomicBoolean();
+
+    private volatile Socket socket;
+    private volatile PrintWriter writer;
+    private Thread receiveThread;
     private volatile boolean connected = false;
     private volatile boolean nameRegistered = false;
-    private volatile boolean scheduled = false;
-    private Thread receiveThread;
-    private String clientName;
-    private String serverAddress;
-    private MessageListener messageListener;
+    /** Started (keeps trying to maintain the connection until stop()) */
+    private volatile boolean started = false;
+    private volatile int failures = 0;
+    /** Connection generation: incremented on every new connection; stale "disconnected" handling from an old connection's receive thread is discarded based on this */
+    private volatile int generation = 0;
+
+    private volatile String clientName;
+    private volatile String serverAddress;
+    private String host;
+    private int port;
+    private BukkitTask keepAliveTask;
+    private BukkitTask reconnectTask;
+    private volatile MessageListener messageListener;
 
     public SocketClient(HappyGhastWar plugin) {
         this.plugin = plugin;
-    }
-
-    @Override
-    public void run() {
-        sendMessage("ping");
     }
 
     public interface MessageListener {
@@ -42,212 +76,284 @@ public class SocketClient extends BukkitRunnable{
         this.messageListener = listener;
     }
 
+    /**
+     * Connect to the proxy and enter "keep-alive + auto-reconnect" mode. Can be called from any thread (the plugin calls it from an async thread).
+     * Repeated calls only update the target address and reconnect; tasks are not registered repeatedly.
+     */
     public boolean connect(String host, int port, String name) {
         if (name == null || name.trim().isEmpty()) {
             plugin.getLogger().warning("客户端名称不能为空");
-            if (messageListener != null) {
-                messageListener.onError("客户端名称不能为空");
-            }
+            notifyError("客户端名称不能为空");
             return false;
         }
-
-        this.clientName = name;
-        this.serverAddress = host + ":" + port;
-
-        try {
-            plugin.getLogger().info("尝试连接到代理端: " + host + ":" + port);
-
-            // 解析主机地址
-            InetAddress inetAddress;
-            try {
-                inetAddress = InetAddress.getByName(host);
-            } catch (UnknownHostException e) {
-                plugin.getLogger().severe("无法解析主机地址: " + host);
-                if (messageListener != null) {
-                    messageListener.onError("无法解析主机地址: " + host);
-                }
-                return false;
-            }
-
-            // 创建Socket并设置连接超时
-            socket = new Socket();
-            int connectionTimeout = 1000 * 60;
-            socket.setSoTimeout(connectionTimeout);
-
-            // 尝试连接
-            socket.connect(new InetSocketAddress(inetAddress, port), connectionTimeout);
-
-            // 设置保持活动状态
-            socket.setKeepAlive(true);
-            socket.setTcpNoDelay(true);
-
-            reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            writer = new PrintWriter(socket.getOutputStream(), true);
-            connected = true;
-
-            // 启动接收消息的线程
-            receiveThread = new Thread(this::receiveMessages, "SocketClient-ReceiveThread-" + name);
-            receiveThread.setDaemon(true); // 设置为守护线程
-            receiveThread.start();
-
-            // 发送注册信息
-            sendMessage("REGISTER:" + name);
-
-            plugin.getLogger().info("正在注册...");
-            this.runTaskTimer(plugin,0,30 * 20);
-            scheduled = true;
-            return true;
-
-        } catch (ConnectException e) {
-            plugin.getLogger().severe("连接被拒绝，请确保服务器正在运行: " + e.getMessage());
-            if (messageListener != null) {
-                messageListener.onError("连接被拒绝，请确保服务器正在运行");
-            }
-        } catch (SocketTimeoutException e) {
-            plugin.getLogger().severe("连接超时，请检查网络和服务器状态: " + e.getMessage());
-            if (messageListener != null) {
-                messageListener.onError("连接超时");
-            }
-        } catch (BindException e) {
-            plugin.getLogger().severe("无法绑定本地端口，可能端口被占用: " + e.getMessage());
-            if (messageListener != null) {
-                messageListener.onError("本地端口被占用");
-            }
-        } catch (NoRouteToHostException e) {
-            plugin.getLogger().severe("无法路由到主机，网络不可达: " + e.getMessage());
-            if (messageListener != null) {
-                messageListener.onError("网络不可达");
-            }
-        } catch (IOException e) {
-            String errorMsg = e.getMessage();
-            plugin.getLogger().severe("连接失败: " + errorMsg);
-
-            // 提供更详细的错误信息
-            if (errorMsg != null && errorMsg.contains("Cannot assign requested address")) {
-                plugin.getLogger().severe("无法分配请求的地址，可能原因:");
-                plugin.getLogger().severe("1. 主机地址错误或无法访问");
-                plugin.getLogger().severe("2. 端口被占用");
-                plugin.getLogger().severe("3. 网络配置问题");
-                if (messageListener != null) {
-                    messageListener.onError("地址无法分配，请检查主机地址和端口");
-                }
-            } else {
-                if (messageListener != null) {
-                    messageListener.onError("连接失败: " + errorMsg);
-                }
+        synchronized (connectLock) {
+            this.clientName = name.trim();
+            this.host = host;
+            this.port = port;
+            this.serverAddress = host + ":" + port;
+            if (!started) {
+                started = true;
+                failures = 0;
+                keepAliveTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::keepAlive,
+                        KEEPALIVE_TICKS, KEEPALIVE_TICKS);
+                long delayTicks = Math.max(1, plugin.getConfig().getInt("bungee.reconnect-delay-seconds", 10)) * 20L;
+                reconnectTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::reconnectIfNeeded,
+                        delayTicks, delayTicks);
             }
         }
+        return connectOnce();
+    }
 
+    private void keepAlive() {
+        if (connected) {
+            sendMessage("ping");
+        }
+    }
+
+    private void reconnectIfNeeded() {
+        if (started && !connected && !connecting.get()) {
+            connectOnce();
+        }
+    }
+
+    /** Establish a single connection; returns false on failure, after which the reconnect task continues trying */
+    private boolean connectOnce() {
+        if (!connecting.compareAndSet(false, true)) {
+            return false;
+        }
+        try {
+            final String targetHost;
+            final int targetPort;
+            final int gen;
+            synchronized (connectLock) {
+                targetHost = host;
+                targetPort = port;
+                if (targetHost == null || !started) {
+                    return false;
+                }
+                connected = false;
+                nameRegistered = false;
+                gen = ++generation;
+                closeSocketQuietly();
+            }
+            // Blocking I/O does not hold connectLock: disconnect() on the main thread during shutdown will not be blocked by a connect timeout.
+            InetAddress address;
+            try {
+                address = InetAddress.getByName(targetHost);
+            } catch (UnknownHostException e) {
+                return fail("无法解析主机地址: " + targetHost, e);
+            }
+            int connectTimeout = Math.max(1000, plugin.getConfig().getInt("bungee.connect-timeout-millis", 10_000));
+            int readTimeout = plugin.getConfig().getInt("bungee.read-timeout-seconds", 0);
+            Socket candidate = new Socket();
+            try {
+                final BufferedReader candidateReader;
+                final PrintWriter candidateWriter;
+                try {
+                    candidate.connect(new InetSocketAddress(address, targetPort), connectTimeout);
+                    candidate.setKeepAlive(true);
+                    candidate.setTcpNoDelay(true);
+                    // 0 = no read timeout: rely on TCP keepalive and the proxy's response to determine connection status
+                    candidate.setSoTimeout(readTimeout <= 0 ? 0 : readTimeout * 1000);
+                    candidateReader = new BufferedReader(new InputStreamReader(candidate.getInputStream()));
+                    candidateWriter = new PrintWriter(candidate.getOutputStream(), true);
+                } catch (ConnectException e) {
+                    return fail("连接被拒绝，请确保代理端正在运行", e);
+                } catch (SocketTimeoutException e) {
+                    return fail("连接超时，请检查网络和代理端状态", e);
+                } catch (BindException e) {
+                    return fail("无法绑定本地端口，可能端口被占用", e);
+                } catch (NoRouteToHostException e) {
+                    return fail("无法路由到代理端，网络不可达", e);
+                } catch (IOException e) {
+                    return fail("连接失败: " + e.getMessage(), e);
+                }
+                synchronized (connectLock) {
+                    if (gen != generation || !started) {
+                        // The plugin was disabled or a new connection was initiated while connecting: discard this connection attempt's result
+                        return false;
+                    }
+                    socket = candidate;
+                    writer = candidateWriter;
+                    connected = true;
+                    nameRegistered = false;
+                    if (failures > 0) {
+                        plugin.getLogger().info("已重新连接到代理端 " + serverAddress);
+                    }
+                    failures = 0;
+                    receiveThread = new Thread(() -> receiveMessages(gen, candidateReader), "HGW-Proxy-Receive");
+                    receiveThread.setDaemon(true);
+                    receiveThread.start();
+                }
+                if (connected) {
+                    // Send registration information
+                    sendMessage("REGISTER:" + clientName);
+                    plugin.getLogger().info("已连接到代理端 " + serverAddress + "，正在注册...");
+                }
+                return true;
+            } finally {
+                // Connection not published to socket (when published successfully, the socket field has taken it over)
+                if (socket != candidate) {
+                    closeQuietly(candidate);
+                }
+            }
+        } finally {
+            connecting.set(false);
+        }
+    }
+
+    /** Record a connection failure; log rate-limited (first failure and every 12th failure thereafter) */
+    private boolean fail(String message, Exception cause) {
+        failures++;
+        if (failures == 1 || failures % 12 == 0) {
+            plugin.getLogger().severe(message + "（已失败 " + failures + " 次，将继续在后台重连）"
+                    + (cause == null ? "" : ": " + cause.getMessage()));
+        }
+        notifyError(message);
         return false;
     }
 
     public void sendMessage(String message) {
-        if (connected && writer != null) {
-            writer.println(message);
+        PrintWriter out = writer;
+        if (connected && out != null) {
+            synchronized (out) {
+                out.println(message);
+            }
         }
     }
 
-    private void receiveMessages() {
+    private void receiveMessages(int gen, BufferedReader in) {
         try {
             String message;
-            while (connected && (message = reader.readLine()) != null) {
-                final String finalMessage = message;
-
-                // 处理注册响应
-                if (finalMessage.startsWith("REGISTER_SUCCESS:")) {
-                    nameRegistered = true;
-                    plugin.getLogger().info("注册成功!");
-
-                    // 在主线程通知连接成功
-                    new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            if (messageListener != null) {
-                                messageListener.onConnected();
-                            }
-                        }
-                    }.runTask(plugin);
-                    continue;
-                }
-
-                // 处理错误消息
-                if (finalMessage.startsWith("ERROR:")) {
-                    plugin.getLogger().warning("服务器错误: " + finalMessage.substring(6));
-
-                    new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            if (messageListener != null) {
-                                messageListener.onError(finalMessage.substring(6));
-                            }
-                        }
-                    }.runTask(plugin);
-
-                    // 如果是注册错误，断开连接
-                    if (!nameRegistered) {
-                        disconnect();
-                    }
-                    continue;
-                }
-
-                if (message.equalsIgnoreCase("ping")) continue;
-
-                // 普通消息 - 触发客户端接收事件
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        // 触发客户端接收事件
-                        ClientDataReceiveEvent event = new ClientDataReceiveEvent(
-                                clientName,
-                                serverAddress,
-                                finalMessage
-                        );
-                        Bukkit.getPluginManager().callEvent(event);
-
-                        // 如果事件没有被取消，继续处理消息
-                        if (!event.isCancelled()) {
-                            if (messageListener != null) {
-                                messageListener.onMessageReceived(finalMessage);
-                            }
-                        }
-                    }
-                }.runTask(plugin);
+            while (connected && (message = in.readLine()) != null) {
+                handle(message, gen);
             }
         } catch (IOException e) {
-            plugin.getLogger().warning("客户端 '" + clientName + "' 处理数据时出错: " + e.getMessage());
+            if (connected && gen == generation) {
+                plugin.getLogger().warning("与代理端 '" + clientName + "' 的连接中断: " + e.getMessage());
+            }
         } finally {
-            disconnect();
+            // Peer closed or read failed: mark disconnected and wait for the reconnect task to take over
+            handleLoss(gen);
         }
     }
 
-    public void disconnect() {
-        if (scheduled) {
-            try {
-                this.cancel();
-                scheduled = false;
-            } catch (IllegalStateException ignored) {
-                // 任务尚未调度
-            }
+    private void handle(String message, int gen) {
+        if (message.startsWith("REGISTER_SUCCESS:")) {
+            nameRegistered = true;
+            plugin.getLogger().info("代理端注册成功!");
+            notifyMain(() -> {
+                if (messageListener != null && connected) {
+                    messageListener.onConnected();
+                }
+            });
+            return;
         }
-        if (connected) {
+        if (message.startsWith("ERROR:")) {
+            String error = message.substring(6);
+            plugin.getLogger().warning("代理端错误: " + error);
+            notifyMain(() -> notifyError(error));
+            if (!nameRegistered) {
+                // Rejected during registration: after disconnecting, the reconnect task registers again
+                handleLoss(gen);
+            }
+            return;
+        }
+        if (message.equalsIgnoreCase("ping")) {
+            return;
+        }
+        // Regular message: trigger the event on the main thread (the listener parses join commands)
+        notifyMain(() -> {
+            ClientDataReceiveEvent event = new ClientDataReceiveEvent(clientName, serverAddress, message);
+            Bukkit.getPluginManager().callEvent(event);
+            if (!event.isCancelled() && messageListener != null) {
+                messageListener.onMessageReceived(message);
+            }
+        });
+    }
+
+    /** Connection lost: close the socket, clear state, and notify listeners on the main thread (only effective for the still-valid connection generation) */
+    private void handleLoss(int gen) {
+        synchronized (connectLock) {
+            if (gen != generation || !connected) {
+                return;
+            }
             connected = false;
             nameRegistered = false;
-
-            try {
-                if (socket != null) socket.close();
-                if (receiveThread != null && receiveThread.isAlive()) {
-                    receiveThread.interrupt();
-                }
-            } catch (IOException e) {
-                // 忽略关闭时的错误
+            closeSocketQuietly();
+        }
+        plugin.getLogger().warning("代理端连接已断开" + (started ? "，将在后台自动重连（跨服入口暂不可用）" : ""));
+        notifyMain(() -> {
+            if (messageListener != null && !connected) {
+                messageListener.onDisconnected();
             }
+        });
+    }
 
-            plugin.getLogger().info("代理端连接已断开");
+    /** Plugin disable: stop keep-alive and reconnection, close the connection */
+    public void disconnect() {
+        started = false;
+        BukkitTask keepAlive;
+        BukkitTask reconnect;
+        synchronized (connectLock) {
+            generation++;
+            connected = false;
+            nameRegistered = false;
+            closeSocketQuietly();
+            keepAlive = keepAliveTask;
+            reconnect = reconnectTask;
+            keepAliveTask = null;
+            reconnectTask = null;
+        }
+        if (keepAlive != null) {
+            keepAlive.cancel();
+        }
+        if (reconnect != null) {
+            reconnect.cancel();
         }
     }
 
+    private void closeSocketQuietly() {
+        Socket old = socket;
+        socket = null;
+        writer = null;
+        closeQuietly(old);
+    }
+
+    private static void closeQuietly(Socket target) {
+        if (target != null) {
+            try {
+                target.close();
+            } catch (IOException ignored) {
+                // Errors on close need no handling
+            }
+        }
+    }
+
+    private void notifyMain(Runnable runnable) {
+        try {
+            Bukkit.getScheduler().runTask(plugin, runnable);
+        } catch (RuntimeException ignored) {
+            // The scheduler rejects tasks while the plugin is being disabled
+        }
+    }
+
+    private void notifyError(String error) {
+        notifyMain(() -> {
+            if (messageListener != null) {
+                messageListener.onError(error);
+            }
+        });
+    }
+
+    /** Connection usable = connected and registered with the proxy */
     public boolean isConnected() {
         return connected && nameRegistered;
+    }
+
+    /** TCP connected (regardless of whether registration is complete) */
+    public boolean isSocketOpen() {
+        return connected;
     }
 
     public String getClientName() {

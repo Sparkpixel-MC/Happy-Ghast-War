@@ -2,6 +2,9 @@ package top.sparkpixel.hgw.events.game;
 
 import top.sparkpixel.hgw.HappyGhastWar;
 import top.sparkpixel.hgw.arena.Arena;
+import top.sparkpixel.hgw.game.economy.RuleText;
+import top.sparkpixel.hgw.game.rule.ResourceTable;
+import top.sparkpixel.hgw.game.team.Team;
 import top.sparkpixel.hgw.util.Text;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -10,15 +13,31 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import top.sparkpixel.hgw.game.team.Team;
 
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
+/**
+ * Resource gathering and block breaking (Rules §1, §6.2, §12).
+ * <p>
+ * Order of break checks:
+ * <ol>
+ *   <li>Creative / spectator modes do not participate (used for map building);</li>
+ *   <li>Nothing can be broken inside the Ghast spawn protection zone (rule 12);</li>
+ *   <li>Blocks placed by players during this match: vanilla breaking, vanilla drops;</li>
+ *   <li>Resource blocks: the block disappears, drops are produced per the resource table, and respawn is scheduled (respawn speed per rule 6.2);
+ *       resource nodes that fall outside the border are no longer respawned once they expire (rules 4.2 / 3.4);</li>
+ *   <li>Map blocks in the "destructible whitelist": vanilla breaking;</li>
+ *   <li>All other map blocks cannot be broken.</li>
+ * </ol>
+ * Resource zoning (private / neutral) is kept: within private-zone-radius of any team's spawn is that team's private resource,
+ * manual addzone rich nodes and the central area far from spawns are neutral resources.
+ */
 public class Resource implements Listener {
 
     private final HappyGhastWar ghastWar;
@@ -28,84 +47,81 @@ public class Resource implements Listener {
     }
 
     /**
-     * 全部可采集方块 -> 应有掉落物（方块保留原地，仅产出掉落物）。
-     * 覆盖所有矿物（含深板岩/下界变体）、粗金属块与各类原木。
-     */
-    private static final Map<Material, ItemStack> RESOURCE_DROPS = buildResourceDrops();
-
-    private static Map<Material, ItemStack> buildResourceDrops() {
-        Map<Material, ItemStack> drops = new EnumMap<>(Material.class);
-        put(drops, Material.COAL, 3, Material.COAL_ORE, Material.DEEPSLATE_COAL_ORE);
-        put(drops, Material.IRON_INGOT, 2, Material.IRON_ORE, Material.DEEPSLATE_IRON_ORE);
-        put(drops, Material.COPPER_INGOT, 2, Material.COPPER_ORE, Material.DEEPSLATE_COPPER_ORE);
-        put(drops, Material.GOLD_INGOT, 2, Material.GOLD_ORE, Material.DEEPSLATE_GOLD_ORE, Material.NETHER_GOLD_ORE);
-        put(drops, Material.REDSTONE, 4, Material.REDSTONE_ORE, Material.DEEPSLATE_REDSTONE_ORE);
-        put(drops, Material.LAPIS_LAZULI, 4, Material.LAPIS_ORE, Material.DEEPSLATE_LAPIS_ORE);
-        put(drops, Material.DIAMOND, 1, Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE);
-        put(drops, Material.EMERALD, 1, Material.EMERALD_ORE, Material.DEEPSLATE_EMERALD_ORE);
-        put(drops, Material.QUARTZ, 2, Material.NETHER_QUARTZ_ORE);
-        put(drops, Material.IRON_INGOT, 6, Material.RAW_IRON_BLOCK);
-        put(drops, Material.COPPER_INGOT, 6, Material.RAW_COPPER_BLOCK);
-        put(drops, Material.GOLD_INGOT, 6, Material.RAW_GOLD_BLOCK);
-        put(drops, Material.OAK_LOG, 2,
-                Material.OAK_LOG, Material.SPRUCE_LOG, Material.BIRCH_LOG, Material.JUNGLE_LOG,
-                Material.ACACIA_LOG, Material.DARK_OAK_LOG, Material.MANGROVE_LOG,
-                Material.CHERRY_LOG, Material.PALE_OAK_LOG);
-        return drops;
-    }
-
-    private static void put(Map<Material, ItemStack> drops, Material drop, int amount, Material... blocks) {
-        for (Material block : blocks) {
-            drops.put(block, new ItemStack(drop, amount));
-        }
-    }
-
-    /**
-     * 记录本局玩家主动放置的方块：这些方块不属于地图结构，
-     * 破坏时走原版挖掘与原版掉落（见 destroy），防止地图资源机制误伤
+     * Record blocks actively placed by players during this match: these blocks are not part of the map structure,
+     * so breaking them uses vanilla mining and vanilla drops, preventing the map resource mechanics from interfering.
+     * Whether placement is allowed is decided by BuildRulesService (rule §12).
      */
     @EventHandler(ignoreCancelled = true)
     public void place(BlockPlaceEvent e){
-        if (!HappyGhastWar.arenas.containsKey(e.getBlock().getWorld().getName())) return;
-        Arena arena = HappyGhastWar.arenas.get(e.getBlock().getWorld().getName());
-        if (!arena.isEnable()) return;
-        // 仅对局内（PLAYING）的放置需要区分：局外放置由 Protection 取消，
-        // 而创造模式搭建的地图方块必须保持"地图方块"身份
-        if (arena.status != Arena.GameStatus.PLAYING) return;
+        Arena arena = ghastWar.arena(e.getBlock().getWorld().getName());
+        if (arena == null || !arena.isEnable()) return;
+        // Only placements during a match (PLAYING) need to be distinguished: placements outside a match are cancelled by Protection,
+        // while map blocks built in creative mode must retain their "map block" identity
+        if (arena.getStatus() != Arena.GameStatus.PLAYING) return;
+        if (!arena.isInGame(e.getPlayer()) || e.getPlayer().getGameMode() == GameMode.CREATIVE) return;
         arena.playerPlacedBlocks.add(e.getBlock().getLocation());
     }
 
+    /** Open the shop preview during the waiting phase (rule §3.1): the compass in hand */
     @EventHandler
+    public void preview(PlayerInteractEvent e){
+        if (e.getHand() != EquipmentSlot.HAND || e.getAction() != Action.RIGHT_CLICK_AIR
+                && e.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        ItemStack item = e.getItem();
+        if (item == null || item.getType() != Material.COMPASS
+                || !top.sparkpixel.hgw.game.item.HgwItems.hasFlag(item, "menu", "shop_preview")) {
+            return;
+        }
+        Arena arena = ghastWar.arena(e.getPlayer().getWorld().getName());
+        if (arena == null || !arena.isEnable() || !arena.isInGame(e.getPlayer())) {
+            return;
+        }
+        e.setCancelled(true);
+        arena.getSystems().shop().open(e.getPlayer());
+    }
+
+    @EventHandler(ignoreCancelled = false)
     public void destroy(BlockBreakEvent e){
-        if (!HappyGhastWar.arenas.containsKey(e.getBlock().getWorld().getName())) return;
-        Arena arena = HappyGhastWar.arenas.get(e.getBlock().getWorld().getName());
-        if (!arena.isEnable()) return;
+        Arena arena = ghastWar.arena(e.getBlock().getWorld().getName());
+        if (arena == null || !arena.isEnable()) return;
 
         Block block = e.getBlock();
         Player player = e.getPlayer();
+        ResourceTable resources = ghastWar.ruleConfig().resources();
 
-        // 创造/旁观模式不参与资源系统：
-        // 创造用于搭建地图（破坏直接消失、不恢复不掉落）；旁观者不能破坏方块
+        // Creative/spectator modes do not participate in the resource system:
+        // creative is used for map building (breaking removes the block directly, no restore or drop); spectators cannot break blocks
         if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) return;
 
-        // 非游戏中：破坏由 Protection 取消（生存模式），资源逻辑不介入
-        if (arena.status != Arena.GameStatus.PLAYING) return;
+        // Not in a match: breaking is cancelled by Protection (survival mode), resource logic does not intervene
+        if (arena.getStatus() != Arena.GameStatus.PLAYING) return;
 
-        // 玩家本局主动放置的方块：不属于地图，放行原版破坏与原版掉落
-        // （remove 同时清掉记录，防止集合无限增长）
-        if (arena.playerPlacedBlocks.remove(block.getLocation())) return;
+        // Blocks actively placed by players this match: not part of the map, allow vanilla breaking and vanilla drops
+        // (remove also clears the record, preventing the set from growing indefinitely)
+        boolean playerPlaced = arena.playerPlacedBlocks.remove(block.getLocation());
+        if (playerPlaced && !arena.getSystems().build().inGhastSpawnProtection(block.getLocation())) return;
+
+        // Rule 12: forbidden to break Ghast spawn protection blocks
+        if (arena.getSystems().build().inGhastSpawnProtection(block.getLocation())) {
+            e.setCancelled(true);
+            Text.send(player, RuleText.raw(ghastWar.getLanguage(player), "build.ghast-protected"));
+            return;
+        }
+        if (playerPlaced) return;
 
         // ---------------------------------------------------------------
-        // 资源分区（全自动，无需手动绑定）：
-        //   私有资源区 = 距任一队出生点 private-zone-radius 内 → 本队发展资源
-        //   中立资源区 = 手动 addzone 富矿点 或 离所有队出生点都远的中部地区（中岛）
+        // Resource zoning (fully automatic, no manual binding needed):
+        //   Private resource zone = within private-zone-radius of any team's spawn → that team's development resources
+        //   Neutral resource zone = manual addzone rich nodes or the central area far from all team spawns (mid island)
         // ---------------------------------------------------------------
+        ResourceTable.Resource resource = resources.ofBlock(block.getType().name());
         Arena.Teams ownerTeam = ownerTeamOf(arena, block.getLocation());
-        boolean manualNeutral = isInManualNeutralZone(arena, block.getLocation());
-        boolean neutral = manualNeutral || ownerTeam == null;
+        boolean neutral = resource != null && (isInManualNeutralZone(arena, block.getLocation()) || ownerTeam == null);
 
-        // 私有资源区领地保护（可选开关）：非本队成员不可开采
-        if (!neutral && ownerTeam != null && arena.getArenaConfig().isPrivateZoneLock()) {
+        // Private resource zone territory protection (optional toggle): non-team members cannot mine
+        if (resource != null && !neutral && ownerTeam != null && arena.getArenaConfig().isPrivateZoneLock()) {
             Team playerTeam = arena.getPlayerTeam(player);
             if (playerTeam == null || playerTeam.getTeams() != ownerTeam) {
                 e.setCancelled(true);
@@ -116,44 +132,53 @@ public class Resource implements Listener {
             }
         }
 
-        ItemStack dropTemplate = RESOURCE_DROPS.get(block.getType());
-
-        // ---------------------------------------------------------------
-        // 地图不可破坏：非资源方块（含炉子/箱子等地图结构）一律取消破坏
-        // ---------------------------------------------------------------
-        if (dropTemplate == null) {
-            e.setCancelled(true);
+        if (resource == null) {
+            // Non-resource block: only map blocks in the "destructible whitelist" can be broken (rule 12)
+            if (!ghastWar.ruleConfig().destructibleWhitelist().contains(block.getType())) {
+                e.setCancelled(true);
+                Text.send(player, RuleText.raw(ghastWar.getLanguage(player), "build.not-destructible"));
+            }
             return;
         }
 
-        // 中立资源区：开采时向全图广播争夺消息（每队每局只广播一次，防刷屏）
+        // Neutral resource zone: broadcast a contest message map-wide when mined (once per team per match to prevent spam)
         if (neutral) {
             Team team = arena.getPlayerTeam(player);
             if (team != null && arena.neutralMiningAnnounced.add(team.getTeams())) {
-                String teamColor = team.getTeams().getColor();
                 for (Player arenaPlayer : arena.getPlayers()) {
                     Text.send(arenaPlayer, ghastWar.getLanguage(arenaPlayer).getContent("game.neutral-zone-mining")
-                            .replace("{0}", teamColor)
+                            .replace("{0}", team.getTeams().getColor())
                             .replace("{1}", team.getTeams().getDisplayName()));
                 }
             }
         }
 
         // ---------------------------------------------------------------
-        // 资源方块：取消原版破坏 → 方块保留原地不消失，仅产出应有掉落物
-        // 掉落物生成在挖矿玩家所在位置（玩家身体占据的必是空气格）：
-        // 地图矿石四周/上方多为实心方块，若生成在方块内会被原版
-        // "卡方块自救"一路顶到地图表面，玩家无法拾取
+        // Resource block: cancel vanilla breaking → block disappears, drops produced per the resource table, respawn scheduled
+        // The drop spawns at the mining player's location (the space occupied by the player's body is always air):
+        // map ores are mostly surrounded by solid blocks / solid above, and if spawned inside a block the vanilla
+        // "stuck-in-block self-rescue" pushes it all the way to the map surface, where players cannot pick it up
         // ---------------------------------------------------------------
         e.setCancelled(true);
-        player.getWorld().dropItem(player.getLocation().add(0, 0.5, 0), dropTemplate.clone());
+        e.setDropItems(false);
+        Location location = block.getLocation();
+        Material original = block.getType();
+        block.setType(Material.AIR, false);
+        ItemStack drop = dropOf(resource);
+        player.getWorld().dropItem(player.getLocation().add(0, 0.5, 0), drop);
+        arena.getSystems().resources().mined(location, original);
         arena.getStatistics().recordResourceMined(player);
+    }
 
+    /** Resource drop: match currencies are vanilla items; template shards are not map resources */
+    private static ItemStack dropOf(ResourceTable.Resource resource) {
+        Material material = Material.matchMaterial(resource.drop());
+        return material == null ? new ItemStack(Material.AIR) : new ItemStack(material, resource.amount());
     }
 
     /**
-     * 判断方块属于哪个队的私有资源区：距该队出生点 private-zone-radius 内即为其领地。
-     * 返回该队的枚举标识（Arena.Teams）；不在任何队半径内时返回 null（即中部/公共区域）。
+     * Determine which team's private resource zone a block belongs to: within private-zone-radius of that team's spawn is its territory.
+     * Returns the team's enum id (Arena.Teams); returns null if not within any team's radius (i.e. the central/public area).
      */
     private Arena.Teams ownerTeamOf(Arena arena, Location location) {
         int radius = arena.getArenaConfig().getPrivateZoneRadius();
@@ -161,7 +186,7 @@ public class Resource implements Listener {
 
         double radiusSq = (double) radius * radius;
         for (Team team : arena.getTeams()) {
-            Location spawn = teamSpawnOf(arena, team.getTeams());
+            Location spawn = arena.safeSpawn(team.getTeams());
             if (spawn == null || spawn.getWorld() == null || !spawn.getWorld().equals(location.getWorld())) continue;
             if (location.distanceSquared(spawn) <= radiusSq) {
                 return team.getTeams();
@@ -170,15 +195,9 @@ public class Resource implements Listener {
         return null;
     }
 
-    /** 读取某队出生点配置（未设置时返回 null，不抛异常） */
-    private Location teamSpawnOf(Arena arena, Arena.Teams team) {
-        String raw = arena.getArenaConfig().getConfig().getString("team." + team.name());
-        return raw == null ? null : arena.getArenaConfig().translateLocation(raw);
-    }
-
     /**
-     * 检查位置是否在手动标记的中立富矿点内（addzone 指定，10格范围）。
-     * 用于强制把某片区域划为中岛（即使它靠近某队出生点）。
+     * Check whether a position is inside a manually marked neutral rich node (specified by addzone, 10-block range).
+     * Used to force an area to be treated as a mid island (even if it is close to a team's spawn).
      */
     private boolean isInManualNeutralZone(Arena arena, Location location) {
         List<String> neutralZones = arena.getArenaConfig().getNeutralZones();
@@ -195,7 +214,7 @@ public class Resource implements Listener {
 
                     if (location.getWorld() != null && location.getWorld().getName().equals(worldName)) {
                         Location zoneLocation = new Location(location.getWorld(), x, y, z);
-                        if (location.distance(zoneLocation) <= 10) { // 10格范围
+                        if (location.distance(zoneLocation) <= 10) { // 10-block range
                             return true;
                         }
                     }

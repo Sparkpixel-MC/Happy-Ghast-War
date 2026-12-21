@@ -24,6 +24,13 @@ commands:
     - '<yellow>/gw admin backup <世界名稱> <gray> - <aqua>備份地圖(需確保目標世界無玩家)'
     - '<yellow>/gw admin addchest <gray> - <aqua>添加物資箱子(視線對準箱子)'
     - '<yellow>/gw admin removechest <gray> - <aqua>移除物資箱子(視線對準箱子)'
+    - '<yellow>/gw admin reload <gray> - <aqua>重載設定'
+    - '<yellow>/gw admin addchest [normal|rare|center] <gray> - <aqua>登記物資箱並指定檔位(視線對準箱子)'
+    - '<yellow>/gw admin settemplateprice <範本> <價格> <gray> - <aqua>設定範本價格(如 protection 10E)'
+    - '<yellow>/gw admin setuplimit <範本> <數量> <gray> - <aqua>設定每隊範本購買上限'
+    - '<yellow>/gw admin endgame <場地> [隊伍] <gray> - <aqua>判定比賽結束(可指定獲勝隊伍)'
+    - '<yellow>/gw admin freeze [on|off] <gray> - <aqua>凍結 / 解除凍結比賽'
+    - '<yellow>/gw admin rollback <gray> - <aqua>把場地回檔到範本'
   party-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
     - '<green>隊伍指令：'
@@ -50,6 +57,47 @@ commands:
   cant-select-game: '<red>你不可以在節點伺服器選擇遊戲。若需選擇其他遊戲，請先<gray>/gw leave'
   join-spectator: '<yellow>你已以旁觀者加入，使用<gray>/gw leave<yellow>離開遊戲!'
   lobby-not-allow: '<yellow>你不能將大廳設在競技場內！'
+  # ---- 3.0: command system / waiting rooms / world lifecycle ----
+  need-player: '<red>該指令只能由玩家執行'
+  main-list-admin:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>指令'
+    - '<yellow>/gw join [<世界名>] <gray> - <aqua>加入遊戲 / 等待房間'
+    - '<yellow>/gw leave <gray> - <aqua>離開遊戲 / 等待房間'
+    - '<yellow>/gw gui <gray> - <aqua>開啟遊戲選單'
+    - '<yellow>/gw status <gray> - <aqua>查看場地狀態'
+    - '<yellow>/gw stats <gray> - <aqua>查看個人統計'
+    - '<yellow>/gw admin <gray> - <aqua>查看管理員指令'
+    - '<yellow>/gw debug <gray> - <aqua>除錯指令'
+    - '<yellow>/gw doctor <gray> - <aqua>執行期健檢'
+    - '<yellow>/gw selftest <world|schedule|stats|hud> <gray> - <aqua>外掛內自我測試'
+    - '<yellow>/gw shop <gray> - <aqua>開啟核心商店 / 預覽'
+    - '<yellow>/gw rules <gray> - <aqua>查看玩法規則'
+  admin-list-console:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>管理員指令（主控台）'
+    - '<yellow>/hgw admin reload <gray> - <aqua>重載設定'
+    - '<yellow>/hgw admin endgame <場地> <gray> - <aqua>結束該場地的對局'
+    - '<yellow>/hgw admin resetgame <場地> <gray> - <aqua>強制重設對局'
+    - '<yellow>/hgw admin enable|disable <場地> <gray> - <aqua>啟用 / 停用場地'
+    - '<yellow>/hgw admin backup <場地> <gray> - <aqua>把目前世界發布為範本（需先停用且場地無人）'
+    - '<yellow>/hgw doctor <gray> - <aqua>執行期健檢'
+    - '<yellow>/hgw selftest world|schedule|stats <gray> - <aqua>外掛內自我測試'
+  serverFull: '<red>伺服器已滿，請稍後再試或選擇其他伺服器！'
+  noArenaAvailable: '<red>目前沒有可以加入的遊戲！'
+  gameAlreadyRunning: '<red>遊戲已經開始，無法加入！'
+  gameFull: '<red>遊戲已滿員！'
+  world-not-found: '<red>找不到該名稱的 Slime 範本檔案'
+  world-load-failed: '<red>世界載入失敗'
+  waiting-loading: '<yellow>正在為你準備等待房間...'
+  waiting-joined: '<green>已加入等待房間 <yellow>{room} <gray>({count}/{max})'
+  waiting-left: '<yellow>你已離開等待房間'
+  waiting-countdown: '<green>遊戲將在 <yellow>{time} <green>秒後開始'
+  waiting-cancelled: '<red>人數不足，倒數已取消'
+  waiting-load-failed: '<red>等待房間載入失敗，已把你送回大廳'
+  no-arena-free: '<red>暫時沒有閒置的正式場地，已把你送回大廳'
+  start-failed: '<red>開局失敗，已把你送回大廳'
+  waiting-reloaded: '<yellow>等待房間設定已重載，你已離開等待房間'
 upgrade:
   iron-ingot: '鐵錠'
   oak-log: '原木'
@@ -140,6 +188,8 @@ game:
   kill-streak-3: '{0}{1} <gold>連續擊殺 <yellow>3 <gold>人！'
   kill-streak-5: '{0}{1} <red>火力全開，<yellow>5 <red>連擊殺！'
   kill-streak-8: '{0}{1} <dark_red><bold>勢不可擋！<yellow>8 <dark_red><bold>連擊殺！'
+  # ---- 3.0 ----
+  timeout-tie: '<yellow>時間到，各隊樂魂數量、血量與擊殺數完全相同，本局平手！'
 bossbar:
   develop: "發育階段 剩餘<yellow><bold>{0}s"
   battle: "<yellow><bold>{0}s<reset>後開始縮圈"
@@ -149,6 +199,9 @@ border:
   shrink-start: '<red>縮圈開始！請盡快進入安全區域！'
   shrink-stop: '<green>縮圈已停止！'
   outside-damage: '<red>你處於圈外！每秒受到 {damage} 點傷害，距離安全區域 {distance} 格'
+  # ---- 3.0 ----
+  shrink-soon: '<red>將在 <yellow>{time} <red>秒後開始縮圈，請盡快進入安全區域！'
+  ghast-outside: '{0}{1}隊<red>的樂魂在邊界外！<yellow>請盡快把牠帶回安全區域'
 item:
   lobby-bed-name: '<yellow>返回大廳'
   lobby-bed-lore:
@@ -200,3 +253,368 @@ scoreboard:
     - '{team8}'
     - ''
     - '<yellow>{serverIp}'
+# ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
+rules:
+  currency:
+    emerald: '綠寶石'
+    diamond: '鑽石'
+    heavy_core: '沉重核心'
+    wind_charge: '風彈'
+    template_shard: '範本碎片'
+    netherite: '下界合金錠'
+  shard:
+    lore:
+      - '<gray>在商店用 3 個碎片<yellow>合成 1 個隨機基礎範本'
+      - '<dark_gray>保護 / 鋒利 / 弓術 / 效率'
+  key:
+    name: '<gold>公共物資箱鑰匙'
+    lore:
+      - '<gray>對著物資箱點擊右鍵：立刻按<yellow>稀有箱<gray>重新填裝'
+  template:
+    protection:
+      name: '<aqua>保護範本'
+      desc:
+        - '<gray>打入一件護甲：獲得 <white>保護 I'
+        - '<gray>之後可升到保護 VII'
+      lore:
+        - '<gray>在鍛造台對單件護甲使用'
+    sharpness:
+      name: '<aqua>鋒利範本'
+      desc:
+        - '<gray>打入劍 / 斧 / 矛：獲得 <white>鋒利 I'
+        - '<gray>之後可升到鋒利 VII'
+      lore:
+        - '<gray>在鍛造台對劍、斧或矛使用'
+    archery:
+      name: '<aqua>弓術範本'
+      desc:
+        - '<gray>打入弓：獲得 <white>無限 + 力量 I'
+        - '<gray>之後力量可升到 VII'
+      lore:
+        - '<gray>在鍛造台對弓使用'
+    efficiency:
+      name: '<aqua>效率範本'
+      desc:
+        - '<gray>打入鎬：獲得 <white>效率 I'
+        - '<gray>之後可升到效率 VII'
+      lore:
+        - '<gray>在鍛造台對鎬使用'
+    maul:
+      name: '<gold>重錘範本'
+      desc:
+        - '<gray>解鎖重錘升級樹'
+        - '<gray>鋒利 / 致密 / 破甲三條線可同時推進'
+      lore:
+        - '<gray>在鍛造台對重錘使用'
+    wind_burst:
+      name: '<gold>風爆範本'
+      desc:
+        - '<gray>解鎖重錘的風爆線'
+        - '<gray>只能追加到已解鎖的重錘上'
+      lore:
+        - '<gray>在鍛造台對已解鎖的重錘使用'
+    harness:
+      name: '<gold>挽具範本'
+      desc:
+        - '<gray>綁定並強化己方樂魂的挽具'
+        - '<gray>每隊最多 2 個綁定'
+      lore:
+        - '<gray>右鍵樂魂，在商店裡升級挽具'
+    crossbow:
+      name: '<aqua>弩術範本'
+      desc:
+        - '<gray>打入弩：獲得 <white>快速裝填 I'
+      lore:
+        - '<gray>在鍛造台對弩使用'
+  enchant:
+    protection: '保護'
+    sharpness: '鋒利'
+    power: '力量'
+    infinity: '無限'
+    unbreaking: '耐久'
+    efficiency: '效率'
+    quick_charge: '快速裝填'
+    piercing: '穿透'
+    density: '致密'
+    breach: '破甲'
+    wind_burst: '風爆'
+  tier:
+    label: 'T{0} {1}'
+    t0: '白板'
+    t1: '強化 I'
+    t2: '強化 II'
+    t3: '強化 III'
+    t4: '強化 IV'
+    t5: '強化 V'
+    t6: '強化 VI'
+    t7: '強化 VII'
+  unique:
+    catapult:
+      name: '<yellow>彈射器'
+      lore:
+        - '<gray>點擊右鍵：把自己朝視線方向彈出去'
+        - '<dark_gray>冷卻 20 秒'
+    rapid_crossbow:
+      name: '<yellow>速射弩'
+      lore:
+        - '<gray>射擊後自動裝填下一支箭'
+        - '<dark_gray>消耗背包裡的箭'
+    teleport_hook:
+      name: '<yellow>傳送鉤'
+      lore:
+        - '<gray>拋出魚鉤記錄落點，再次收竿傳送到落點'
+        - '<dark_gray>冷卻 15 秒'
+      marked: '<green>位置已記錄，再次收竿即可傳送'
+      no-spot: '<red>魚鉤位置未記錄！請等魚鉤落地後再收竿'
+    heavy_crossbow:
+      name: '<yellow>重型弩'
+      lore:
+        - '<gray>箭無下墜、傷害高'
+        - '<dark_gray>射速慢'
+    cannon:
+      name: '<yellow>核心火炮'
+      lore:
+        - '<gray>按住右鍵蓄力後發射火球'
+        - '<dark_gray>舊版道具'
+      charging: '<gold>蓄力中...'
+    carry: '<red>你最多只能攜帶 {0} 件獨特道具'
+    cooldown: '<yellow>{0} <gray>冷卻中，還需 <red>{1} <gray>秒'
+    disabled: '<red>該道具已被管理員停用'
+  harness:
+    name: '<gold>樂魂挽具'
+    tier: '<gray>目前: <yellow>T{0} <dark_gray>({1})'
+    bindings: '<gray>本隊已綁定 <yellow>{0}<gray>/<yellow>{1}'
+    next: '<gray>下一階: <yellow>{1}'
+    need-template: '<gray>首次綁定需要 1 個挽具範本'
+    locked: '<red>挽具不可拆卸或替換'
+    not-yours: '<red>這不是你們隊伍的樂魂'
+    max-bindings: '<red>本隊的挽具綁定已達上限（2 個）'
+    upgraded: '<green>挽具升級到 T{0}：{1}'
+    effect:
+      t0: '未綁定'
+      t1: '速度 +25%'
+      t2: '速度 +50%'
+      t3: '速度 +100%'
+      t4: '速度 +100% 且緩慢回血'
+  forge:
+    title: '<dark_gray>鍛造台'
+    info: '<yellow>鍛造說明'
+    info-lore:
+      - '<gray>左槽放 <yellow>升級範本<gray>，中槽放 <yellow>裝備'
+      - '<gray>點擊右側成品即可升級'
+      - '<gray>首次消耗範本，之後只消耗材料'
+      - '<red>綁定後的裝備不可交易、死亡不掉落'
+    slot-template: '<yellow>範本槽'
+    slot-equipment: '<yellow>裝備槽'
+    slot-material: '<yellow>所需材料'
+    material-from-inventory: '<dark_gray>從背包自動扣除'
+    result: '<gray>結果: <yellow>T{0} <dark_gray>({1})'
+    consumes-template: '<red>本次消耗 1 個範本'
+    bound-lore:
+      - '<red>已綁定升級路線：不可丟棄、不可放入箱子、死亡不掉落'
+    click-upgrade: '<green>點擊升級'
+    netherite-option-lore:
+      - '<gray>可選：額外消耗 1 個下界合金錠把材質升級為下界合金'
+    netherite-on: '<green>材質升級: 開'
+    netherite-off: '<gray>材質升級: 關'
+    pick-line: '<yellow>點擊下方的按鈕推進對應路線'
+    need-wind-unlock: '<gray>需要先打入風爆範本'
+    need-mace-unlock: '<gray>需要先用重錘範本解鎖重錘'
+    already-bound: '<red>這把重錘已經解鎖過了'
+    wrong-item: '<red>這個範本不能用於這件裝備'
+    put-template: '<gray>請在左側放入升級範本'
+    put-equipment: '<gray>請在中間放入要升級的裝備'
+    max: '<green>已經升到最高階段'
+    not-a-template: '<red>這個槽只能放升級範本'
+    not-upgradable: '<red>這件裝備不能升級'
+    owner: '<dark_gray>綁定玩家: <gray>{0}'
+    done: '<green>鍛造成功：T{0} {1}'
+    line:
+      maul_sharpness: '鋒利線'
+      maul_density: '致密線'
+      maul_breach: '破甲線'
+      maul_wind_burst: '風爆線'
+  shop:
+    title: '<dark_gray>核心商店'
+    info: '<yellow>你的材料'
+    info-lore:
+      - '<gray>對局內貨幣與材料一覽'
+    carry: '<dark_gray>攜帶上限 {0}'
+    unique-limit: '<gray>獨特道具 <yellow>{0}<gray>/<yellow>{1}'
+    limit: '<gray>本隊已購 <yellow>{0}<gray>/<yellow>{1}'
+    unlimited: '<gray>本隊已購 <yellow>{0}'
+    click-buy: '<green>點擊購買'
+    preview-only: '<gray>對局開始後才能購買'
+    team-chest: '<gold>團隊箱子'
+    team-chest-lore:
+      - '<gray>點擊開啟本隊的公共箱子'
+    need-team: '<red>分隊後才能購買範本'
+    shard-craft: '<yellow>合成範本'
+    shard-craft-lore: '<gray>消耗 3 個碎片（你有 {1} 個）<yellow>合成 1 個隨機基礎範本'
+    forge-lore:
+      - '<gray>點擊開啟鍛造台'
+      - '<gray>用升級範本強化裝備'
+    extras: '<gold>擴充商品'
+    extras-lore:
+      - '<gray>舊版道具與強化'
+    back: '<yellow>返回'
+    back-lore:
+      - '<gray>回到商店首頁'
+    not-enough: '<red>材料不足，還缺: <yellow>{0}'
+    bought: '<green>已購買: <yellow>{item}'
+    limit-reached: '<red>本隊的 {0} 購買數量已達上限（{1}）'
+    carry-reached: '<red>{0} 的攜帶上限是 {1}'
+    craft-need: '<red>需要 {0} 個範本碎片（你有 {1} 個）'
+    craft-done: '<green>合成得到: <yellow>{item}'
+    maxed: '<gray>已經達到最高等級'
+  extra:
+    arrow_maker:
+      name: '<yellow>製箭'
+      lore:
+        - '<gray>消耗 1 個原木製作 5 支箭'
+      need-log: '<red>需要 1 個原木'
+    shield:
+      name: '<yellow>盾牌'
+      lore:
+        - '<gray>硬質盾 → 合金盾'
+    shovel:
+      name: '<yellow>鐵鏟'
+      lore:
+        - '<gray>精準採集'
+    cannon:
+      name: '<yellow>核心火炮'
+      lore:
+        - '<gray>蓄力發射火球'
+    chest_enchant_special:
+      name: '<yellow>胸甲強化'
+      lore:
+        - '<gray>彈射物保護 III + 爆炸保護 III'
+    chest_enchant_specialized:
+      name: '<yellow>胸甲特化'
+      lore:
+        - '<gray>保護 IV'
+    soul_health:
+      name: '<yellow>樂魂血量'
+      lore:
+        - '<gray>本隊樂魂最大生命 +20'
+    soul_armor:
+      name: '<yellow>樂魂護甲'
+      lore:
+        - '<gray>本隊樂魂護甲 +1 級'
+    need-ghast: '<red>請右鍵樂魂開啟商店後再購買'
+    bought: '<green>已購買: <yellow>{item}'
+    chest_enchant:
+      need-chestplate: '<red>需要先有一件胸甲'
+    hard_shield:
+      name: '<yellow>硬質盾'
+      lore:
+        - '<gray>受傷 -15%，彈射物再 -30%'
+    alloy_shield:
+      name: '<gold>合金盾'
+      lore:
+        - '<gray>受傷 -25%，彈射物與爆炸再 -40%'
+  crate:
+    key-used: '<green>鑰匙已使用：這個物資箱已按稀有箱重新填裝'
+    key-wrong-block: '<red>鑰匙只能用於物資箱'
+  build:
+    ghast-protected: '<red>樂魂出生點保護區內不能改動方塊'
+    enemy-spawn: '<red>不能在敵方出生點附近放置方塊'
+    banned: '<red>這種方塊在對局中禁止使用'
+    not-destructible: '<red>地圖上的這種方塊不能破壞'
+    grace: '<yellow>邊界已收縮：{0} 秒後圈外的建築會被清理，請盡快轉移到安全區域'
+    cleared-outside: '<gray>已清理圈外建築 {0} 個方塊'
+  death:
+    killer-drops: '<green>{0} 掉落了: <yellow>{1}'
+  kill:
+    unique-reward: '<gold>擊殺獎勵：獲得 {item}'
+    shard-reward: '<gold>擊殺獎勵：獲得 1 個範本碎片'
+  result:
+    title: '<dark_gray>對局結算'
+    draw: '<gray>平手'
+    winner: '<gray>隊獲勝'
+    duration: '<gray>用時 {0} 分 {1} 秒'
+    team: '<gray>隊'
+    team-ghasts: '<gray>存活樂魂: <yellow>{0}'
+    kills: '<gray>擊殺: <yellow>{0}'
+    deaths: '<gray>死亡: <yellow>{0}'
+    ghast-damage: '<gray>樂魂傷害: <yellow>{0}'
+    templates: '<gray>範本使用次數: <yellow>{0}'
+  trade:
+    blocked-drop: '<red>已綁定升級路線的裝備不能丟棄'
+    blocked-chest: '<red>已綁定升級路線的裝備不能放入箱子'
+  ghast:
+    armor-level: '<yellow>護甲等級: <red>{0}'
+    skills-disabled: '<red>樂魂技能已關閉'
+  freeze:
+    on: '<yellow>比賽已被管理員凍結'
+    off: '<green>比賽已解除凍結'
+  spectator:
+    join: '<yellow>你的隊伍已被淘汰，已進入觀戰。使用 <green>/gw leave <yellow>離開'
+  preview:
+    item-name: '<yellow>商店預覽 / 玩法規則'
+    item-lore:
+      - '<gray>點擊右鍵：預覽商店'
+      - '<gray>/gw rules：查看玩法規則'
+  help:
+    currencies: '對局貨幣:'
+    page-hint: '<dark_gray>輸入 <yellow>/gw rules <gray>查看其它頁（{0}/4）'
+  page-1:
+    - '<gold>━━━━━━ <yellow>規則 1/4：目標 <gold>━━━━━━'
+    - '<gray>保護己方樂魂，摧毀其它隊伍的全部樂魂即可獲勝'
+    - '<gray>樂魂全部被摧毀的隊伍立即淘汰，隊員進入觀戰'
+  page-2:
+    - '<gold>━━━━━━ <yellow>規則 2/4：資源 <gold>━━━━━━'
+    - '<gray>挖礦獲得綠寶石與鑽石；中心區有沉重核心與風彈'
+    - '<gray>物資箱分普通 / 稀有 / 中心三檔，開局每隊得到 1 把鑰匙'
+    - '<gray>死亡時掉落一半資源，還會隨機掉落 1 件普通裝備'
+  page-3:
+    - '<gold>━━━━━━ <yellow>規則 3/4：成長 <gold>━━━━━━'
+    - '<gray>右鍵樂魂或爐子開啟核心商店，購買裝備、材料與升級範本'
+    - '<gray>右鍵鍛造台：範本 + 裝備 + 材料逐級強化，每件裝備一條路線'
+    - '<gray>3 個範本碎片可合成 1 個隨機基礎範本'
+  page-4:
+    - '<gold>━━━━━━ <yellow>規則 4/4：邊界與獨特道具 <gold>━━━━━━'
+    - '<gray>邊界分 6 次收縮，圈外持續受傷，圈外資源點不再刷新'
+    - '<gray>每人最多攜帶 1 件獨特道具：彈射器、速射弩、傳送鉤、重型弩'
+    - '<gray>重生後有 5 秒無敵保護'
+  # Lifetime stats across all servers (/gw stats, when not in a game)
+  lifetime:
+    title: '<gold>━━━━ <yellow>{0} 的全服累計戰績 <gold>━━━━'
+    games: '<yellow>對局 <white>{0} <gray>· <yellow>獲勝 <white>{1}'
+    kd: '<yellow>擊殺 / 死亡 <white>{0} / {1} <gray>(K/D {2})'
+    damage: '<yellow>樂魂傷害 <white>{0}'
+    misc: '<yellow>開採資源 <white>{0} <gray>· <yellow>升級 <white>{1} <gray>· <yellow>空投 <white>{2} <gray>· <yellow>騎乘樂魂 <white>{3}'
+    time: '<yellow>累計遊戲時長 <white>{0} 分鐘'
+    none: '<red>沒有 {0} 的累計戰績（完成至少一局後才有紀錄）'
+    unavailable: '<red>跨服統計同步未啟用或暫時無法連線，無法查詢累計戰績'
+  # Game replay (Rule 14-8)
+  replay:
+    player-only: '<red>回放需要進入場地世界，請以玩家身分執行 /gw admin replay <對局ID>'
+    disabled: '<red>重播未啟用（replay.enabled=false）或重播目錄無法使用'
+    not-found: '<red>沒有找到對局 <yellow>{0} <red>的回放'
+    loading: '<gray>正在讀取回放 <yellow>{0} …'
+    corrupt: '<red>回放 <yellow>{0} <red>已損壞，無法讀取'
+    arena-busy: '<red>回放所在的場地 <yellow>{0} <red>沒有載入、已停用或正在使用中，請等它閒置後再試'
+    list-empty: '<gray>還沒有任何回放紀錄（每局結束後會自動儲存）'
+    list-header: '<gold>==== 可回放的對局（共 {0} 個）===='
+    list-line: '<yellow>/gw admin replay <gray>{0}'
+    list-more: '<gray>… 另有 {0} 個更早的回放'
+    started: '<green>開始回放 <yellow>{0} <green>（場地：{1}）'
+    controls: '<gray>快捷列：← 倒退 10 秒 · 時鐘 暫停 / 繼續 · 糖 切換速度 · → 前進 10 秒 · 指南針 跟隨玩家 · 屏障 結束回放'
+    stopped: '<green>已離開回放'
+    finished: '<yellow>回放已播放到結尾；點擊時鐘可以從頭播放，點擊屏障離開'
+    paused: '<yellow>回放已暫停'
+    resumed: '<green>回放繼續'
+    speed-changed: '<yellow>回放速度：x{0}'
+    nothing-to-follow: '<red>目前畫面上沒有可跟隨的玩家'
+    follow-on: '<green>正在跟隨 <yellow>{0}<green>；再次點擊指南針取消跟隨'
+    follow-off: '<gray>已取消跟隨'
+    ended-arena-busy: '<red>場地需要用於新的對局，回放已自動結束'
+    bar: '<yellow>回放 <white>{0} <gray>/ {1} <dark_gray>│ <yellow>速度 x{2} <dark_gray>│ <gray>{3}'
+    paused-word: '<red>已暫停'
+    item-back: '<yellow>倒退 10 秒'
+    item-toggle: '<yellow>暫停 / 繼續'
+    item-speed: '<yellow>切換速度 <gray>(目前 x{0})'
+    item-forward: '<yellow>前進 10 秒'
+    item-stop: '<red>結束回放'
+    item-follow: '<yellow>跟隨下一名玩家'

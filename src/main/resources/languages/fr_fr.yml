@@ -1,4 +1,4 @@
-# fr_fr.yml (法语)
+# fr_fr.yml (French)
 commands:
   main-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
@@ -24,6 +24,13 @@ commands:
     - '<yellow>/gw admin backup <Nom du Monde> <gray> - <aqua>Sauvegarder la Carte (Assurez-vous qu''il n''y a pas de joueurs)'
     - '<yellow>/gw admin addchest <gray> - <aqua>Ajouter un Coffre de Butin (Viser un coffre)'
     - '<yellow>/gw admin removechest <gray> - <aqua>Supprimer un Coffre de Butin (Viser un coffre)'
+    - '<yellow>/gw admin reload <gray> - <aqua>Recharger la configuration'
+    - '<yellow>/gw admin addchest [normal|rare|center] <gray> - <aqua>enregistrer une caisse avec son niveau (regardez-la)'
+    - '<yellow>/gw admin settemplateprice <modèle> <prix> <gray> - <aqua>définir le prix d''un modèle (ex. protection 10E)'
+    - '<yellow>/gw admin setuplimit <modèle> <nombre> <gray> - <aqua>définir la limite d''achat par équipe'
+    - '<yellow>/gw admin endgame <arène> [équipe] <gray> - <aqua>terminer la partie (option pour une équipe)'
+    - '<yellow>/gw admin freeze [on|off] <gray> - <aqua>geler / reprendre la partie'
+    - '<yellow>/gw admin rollback <gray> - <aqua>restaurer l''arène depuis son modèle'
   party-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
     - '<green>Commandes d''Équipe :'
@@ -50,6 +57,47 @@ commands:
   cant-select-game: '<red>Vous ne pouvez pas sélectionner un jeu sur ce serveur nœud. Utilisez d''abord <gray>/gw leave<red>.'
   join-spectator: '<yellow>Vous avez rejoint en tant que spectateur. Utilisez <gray>/gw leave<yellow> pour quitter !'
   lobby-not-allow: '<yellow>Vous ne pouvez pas définir le lobby dans l’arène !'
+  # ---- 3.0: command system / waiting rooms / world lifecycle ----
+  need-player: '<red>Cette commande ne peut être exécutée que par un joueur'
+  main-list-admin:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Commandes'
+    - '<yellow>/gw join [<monde>] <gray> - <aqua>Rejoindre une partie / salle d''attente'
+    - '<yellow>/gw leave <gray> - <aqua>Quitter la partie / salle d''attente'
+    - '<yellow>/gw gui <gray> - <aqua>Ouvrir le menu du jeu'
+    - '<yellow>/gw status <gray> - <aqua>Voir l''état de l''arène'
+    - '<yellow>/gw stats <gray> - <aqua>Voir vos statistiques'
+    - '<yellow>/gw admin <gray> - <aqua>Lister les commandes admin'
+    - '<yellow>/gw debug <gray> - <aqua>Commandes de débogage'
+    - '<yellow>/gw doctor <gray> - <aqua>Contrôle à l''exécution'
+    - '<yellow>/gw selftest <world|schedule|stats|hud> <gray> - <aqua>Autotests du plugin'
+    - '<yellow>/gw shop <gray> - <aqua>ouvrir la boutique centrale / aperçu'
+    - '<yellow>/gw rules <gray> - <aqua>comment jouer'
+  admin-list-console:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Commandes admin (console)'
+    - '<yellow>/hgw admin reload <gray> - <aqua>Recharger la configuration'
+    - '<yellow>/hgw admin endgame <arène> <gray> - <aqua>Terminer la partie de cette arène'
+    - '<yellow>/hgw admin resetgame <arène> <gray> - <aqua>Réinitialiser l''arène'
+    - '<yellow>/hgw admin enable|disable <arène> <gray> - <aqua>Activer / désactiver l''arène'
+    - '<yellow>/hgw admin backup <arène> <gray> - <aqua>Publier le monde actuel comme modèle (arène désactivée et vide)'
+    - '<yellow>/hgw doctor <gray> - <aqua>Contrôle à l''exécution'
+    - '<yellow>/hgw selftest world|schedule|stats <gray> - <aqua>Autotests du plugin'
+  serverFull: '<red>Ce serveur est plein. Réessayez plus tard ou choisissez un autre serveur !'
+  noArenaAvailable: '<red>Aucune partie disponible pour le moment !'
+  gameAlreadyRunning: '<red>La partie a déjà commencé !'
+  gameFull: '<red>Cette partie est pleine !'
+  world-not-found: '<red>Aucun modèle Slime trouvé avec ce nom'
+  world-load-failed: '<red>Impossible de charger le monde'
+  waiting-loading: '<yellow>Préparation d''une salle d''attente...'
+  waiting-joined: '<green>Salle d''attente <yellow>{room} <gray>({count}/{max}) <green>rejointe'
+  waiting-left: '<yellow>Vous avez quitté la salle d''attente'
+  waiting-countdown: '<green>La partie commence dans <yellow>{time} <green>secondes'
+  waiting-cancelled: '<red>Pas assez de joueurs, compte à rebours annulé'
+  waiting-load-failed: '<red>La salle d''attente n''a pas pu être chargée ; retour au lobby'
+  no-arena-free: '<red>Aucune arène libre pour le moment ; retour au lobby'
+  start-failed: '<red>La partie n''a pas pu démarrer ; retour au lobby'
+  waiting-reloaded: '<yellow>Les réglages des salles d''attente ont été rechargés ; vous avez quitté la salle'
 upgrade:
   iron-ingot: 'Lingot de Fer'
   oak-log: 'Bûche de Chêne'
@@ -140,6 +188,8 @@ game:
   kill-streak-3: '{0}{1} <gold>en série - <yellow>3 <gold>éliminations !'
   kill-streak-5: '{0}{1} <red>imparable - <yellow>5 <red>éliminations !'
   kill-streak-8: '{0}{1} <dark_red><bold>DIVIN ! <yellow>8 <dark_red><bold>éliminations !'
+  # ---- 3.0 ----
+  timeout-tie: '<yellow>Temps écoulé ! Nombre de ghasts, vie et éliminations sont identiques : match nul !'
 bossbar:
   develop: "Phase de Développement <yellow><bold>{0}s<reset> restantes"
   battle: "La bordure rétrécit dans <yellow><bold>{0}s"
@@ -149,6 +199,9 @@ border:
   shrink-start: '<red>La bordure rétrécit ! Rejoignez rapidement la zone sûre !'
   shrink-stop: '<green>Le rétrécissement de la bordure est arrêté !'
   outside-damage: '<red>Vous êtes hors de la bordure ! {damage} dégâts par seconde, à {distance} blocs de la zone sûre'
+  # ---- 3.0 ----
+  shrink-soon: '<red>La bordure rétrécit dans <yellow>{time} <red>secondes - regagnez la zone sûre !'
+  ghast-outside: '{0}{1}<red> : le ghast est hors de la bordure ! <yellow>Ramenez-le dans la zone sûre'
 item:
   lobby-bed-name: '<yellow>Retour au Lobby'
   lobby-bed-lore:
@@ -200,3 +253,365 @@ scoreboard:
     - '{team8}'
     - ''
     - '<yellow>{serverIp}'
+# ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
+rules:
+  currency:
+    emerald: 'Émeraude'
+    diamond: 'Diamant'
+    heavy_core: 'Noyau lourd'
+    wind_charge: 'Charge de vent'
+    template_shard: 'Éclat de modèle'
+    netherite: 'Lingot de netherite'
+  shard:
+    lore:
+      - '<gray>Combinez 3 éclats à la boutique pour obtenir <yellow>1 modèle de base aléatoire'
+      - '<dark_gray>Protection / Tranchant / Tir à l''arc / Efficacité'
+  key:
+    name: '<gold>Clé de caisse publique'
+    lore:
+      - '<gray>Clic droit sur une caisse de ravitaillement : la remplit comme <yellow>caisse rare'
+  template:
+    protection:
+      name: '<aqua>Modèle de protection'
+      desc:
+        - '<gray>Pour une pièce d''armure : donne <white>Protection I'
+        - '<gray>montable jusqu''à Protection VII'
+      lore:
+        - '<gray>À utiliser sur une pièce d''armure à la table de forge'
+    sharpness:
+      name: '<aqua>Modèle de tranchant'
+      desc:
+        - '<gray>Pour épée / hache / lance : donne <white>Tranchant I'
+        - '<gray>montable jusqu''à Tranchant VII'
+      lore:
+        - '<gray>À utiliser sur une épée, une hache ou une lance à la table de forge'
+    archery:
+      name: '<aqua>Modèle de tir à l''arc'
+      desc:
+        - '<gray>Pour un arc : donne <white>Infinité + Puissance I'
+        - '<gray>Puissance montable jusqu''à VII'
+      lore:
+        - '<gray>À utiliser sur un arc à la table de forge'
+    efficiency:
+      name: '<aqua>Modèle d''efficacité'
+      desc:
+        - '<gray>Pour une pioche : donne <white>Efficacité I'
+        - '<gray>montable jusqu''à Efficacité VII'
+      lore:
+        - '<gray>À utiliser sur une pioche à la table de forge'
+    maul:
+      name: '<gold>Modèle de masse'
+      desc:
+        - '<gray>Débloque l''arbre d''amélioration de la masse'
+        - '<gray>les voies Tranchant / Densité / Rupture avancent en même temps'
+      lore:
+        - '<gray>À utiliser sur une masse à la table de forge'
+    wind_burst:
+      name: '<gold>Modèle de rafale de vent'
+      desc:
+        - '<gray>Débloque la voie Rafale de vent de la masse'
+        - '<gray>uniquement sur une masse déjà débloquée'
+      lore:
+        - '<gray>À utiliser sur une masse débloquée à la table de forge'
+    harness:
+      name: '<gold>Modèle de harnais'
+      desc:
+        - '<gray>Lie et renforce le harnais de votre ghast'
+        - '<gray>2 liaisons maximum par équipe'
+      lore:
+        - '<gray>Clic droit sur le ghast, amélioration à la boutique'
+    crossbow:
+      name: '<aqua>Modèle d''arbalète'
+      desc:
+        - '<gray>Pour une arbalète : donne <white>Charge rapide I'
+      lore:
+        - '<gray>À utiliser sur une arbalète à la table de forge'
+  enchant:
+    protection: 'Protection'
+    sharpness: 'Tranchant'
+    power: 'Puissance'
+    infinity: 'Infinité'
+    unbreaking: 'Solidité'
+    efficiency: 'Efficacité'
+    quick_charge: 'Charge rapide'
+    piercing: 'Perforation'
+    density: 'Densité'
+    breach: 'Rupture'
+    wind_burst: 'Rafale de vent'
+  tier:
+    label: 'T{0} {1}'
+    t0: 'Brut'
+    t1: 'Amélioration I'
+    t2: 'Amélioration II'
+    t3: 'Amélioration III'
+    t4: 'Amélioration IV'
+    t5: 'Amélioration V'
+    t6: 'Amélioration VI'
+    t7: 'Amélioration VII'
+  unique:
+    cannon:
+      charging: '<gold>Charge...'
+      name: '<yellow>Canon à noyau'
+      lore:
+        - '<gray>Maintenez le clic droit pour charger et tirer une boule de feu'
+        - '<dark_gray>objet d''origine'
+    teleport_hook:
+      marked: '<green>Position marquée : ramenez pour vous téléporter'
+      no-spot: '<red>Aucune position marquée ! Attendez que l''hameçon touche le sol'
+      name: '<yellow>Grappin de téléportation'
+      lore:
+        - '<gray>Lancez pour marquer un point, ramenez pour vous téléporter'
+        - '<dark_gray>Recharge de 15 s'
+    catapult:
+      name: '<yellow>Catapulte'
+      lore:
+        - '<gray>Clic droit : vous propulse dans la direction visée'
+        - '<dark_gray>Recharge de 20 s'
+    rapid_crossbow:
+      name: '<yellow>Arbalète rapide'
+      lore:
+        - '<gray>Se recharge toute seule après chaque tir'
+        - '<dark_gray>utilise les flèches de l''inventaire'
+    heavy_crossbow:
+      name: '<yellow>Arbalète lourde'
+      lore:
+        - '<gray>Carreaux rectilignes et très puissants'
+        - '<dark_gray>tir lent'
+  harness:
+    name: '<gold>Harnais du ghast'
+    tier: '<gray>Actuel : <yellow>T{0} <dark_gray>({1})'
+    bindings: '<gray>Liaisons de l''équipe <yellow>{0}<gray>/<yellow>{1}'
+    next: '<gray>Suivant : <yellow>{1}'
+    need-template: '<gray>La première liaison nécessite 1 modèle de harnais'
+    locked: '<red>Le harnais ne peut pas être retiré ni remplacé'
+    not-yours: '<red>Ce ghast n''est pas celui de votre équipe'
+    max-bindings: '<red>Votre équipe a déjà ses 2 liaisons de harnais'
+    upgraded: '<green>Harnais amélioré en T{0} : {1}'
+    effect:
+      t0: 'Non lié'
+      t1: 'Vitesse +25%'
+      t2: 'Vitesse +50%'
+      t3: 'Vitesse +100%'
+      t4: 'Vitesse +100% et régénération lente'
+  forge:
+    title: '<dark_gray>Table de forge'
+    info: '<yellow>Fonctionnement de la forge'
+    info-lore:
+      - '<gray>Placez un <yellow>modèle d''amélioration <gray>à gauche et l''<yellow>objet <gray>au centre'
+      - '<gray>cliquez sur le résultat pour améliorer'
+      - '<gray>Le modèle n''est consommé qu''une fois, ensuite seuls les matériaux comptent'
+      - '<red>Les objets liés ne se troquent pas et se conservent à la mort'
+    slot-template: '<yellow>Emplacement du modèle'
+    slot-equipment: '<yellow>Emplacement de l''équipement'
+    slot-material: '<yellow>Matériaux requis'
+    material-from-inventory: '<dark_gray>pris dans l''inventaire'
+    result: '<gray>Résultat : <yellow>T{0} <dark_gray>({1})'
+    consumes-template: '<red>Consomme 1 modèle'
+    bound-lore:
+      - '<red>Lié à une voie d''amélioration : impossible à jeter, à stocker ou à perdre à la mort'
+    click-upgrade: '<green>Cliquez pour améliorer'
+    netherite-option-lore:
+      - '<gray>Optionnel : 1 lingot de netherite de plus améliore le matériau en netherite'
+    netherite-on: '<green>Amélioration du matériau : oui'
+    netherite-off: '<gray>Amélioration du matériau : non'
+    pick-line: '<yellow>Utilisez les boutons du bas pour faire progresser chaque voie'
+    need-wind-unlock: '<gray>Nécessite d''abord le modèle de rafale de vent'
+    need-mace-unlock: '<gray>Débloquez d''abord la masse avec un modèle de masse'
+    already-bound: '<red>Cette masse est déjà débloquée'
+    wrong-item: '<red>Ce modèle ne convient pas à cet objet'
+    put-template: '<gray>Placez un modèle d''amélioration à gauche'
+    put-equipment: '<gray>Placez l''objet à améliorer au centre'
+    max: '<green>Déjà au niveau maximal'
+    not-a-template: '<red>Seuls les modèles d''amélioration vont ici'
+    not-upgradable: '<red>Cet objet ne peut pas être amélioré'
+    owner: '<dark_gray>Lié à : <gray>{0}'
+    done: '<green>Forgé : T{0} {1}'
+    line:
+      maul_sharpness: 'Voie du tranchant'
+      maul_density: 'Voie de la densité'
+      maul_breach: 'Voie de la rupture'
+      maul_wind_burst: 'Voie de la rafale de vent'
+  shop:
+    title: '<dark_gray>Boutique centrale'
+    info: '<yellow>Vos matériaux'
+    info-lore:
+      - '<gray>Monnaies et matériaux de la partie'
+    carry: '<dark_gray>Limite de port {0}'
+    unique-limit: '<gray>Objets uniques <yellow>{0}<gray>/<yellow>{1}'
+    limit: '<gray>Achetés par l''équipe <yellow>{0}<gray>/<yellow>{1}'
+    unlimited: '<gray>Achetés par l''équipe <yellow>{0}'
+    click-buy: '<green>Cliquez pour acheter'
+    preview-only: '<gray>Vous pourrez acheter une fois la partie commencée'
+    team-chest: '<gold>Coffre d''équipe'
+    team-chest-lore:
+      - '<gray>Cliquez pour ouvrir le coffre commun de l''équipe'
+    need-team: '<red>Les modèles s''achètent une fois les équipes formées'
+    shard-craft: '<yellow>Fabriquer un modèle'
+    shard-craft-lore: '<gray>3 éclats (vous en avez {1}) donnent <yellow>1 modèle de base aléatoire'
+    forge-lore:
+      - '<gray>Cliquez pour ouvrir la table de forge'
+      - '<gray>améliorez votre équipement avec des modèles'
+    extras: '<gold>Extras'
+    extras-lore:
+      - '<gray>Objets et améliorations d''origine'
+    back: '<yellow>Retour'
+    back-lore:
+      - '<gray>Retour à la boutique'
+    not-enough: '<red>Matériaux insuffisants, il manque : <yellow>{0}'
+    bought: '<green>Acheté : <yellow>{item}'
+    limit-reached: '<red>Votre équipe a atteint la limite de {1} pour {0}'
+    carry-reached: '<red>La limite de port de {0} est {1}'
+    craft-need: '<red>Il faut {0} éclats de modèle (vous en avez {1})'
+    craft-done: '<green>Obtenu : <yellow>{item}'
+    maxed: '<gray>Déjà au niveau maximal'
+  extra:
+    arrow_maker:
+      name: '<yellow>Fabriqueur de flèches'
+      lore:
+        - '<gray>Transforme 1 bûche en 5 flèches'
+      need-log: '<red>Il vous faut 1 bûche'
+    shield:
+      name: '<yellow>Bouclier'
+      lore:
+        - '<gray>Bouclier renforcé puis bouclier en alliage'
+    shovel:
+      name: '<yellow>Pelle en fer'
+      lore:
+        - '<gray>Toucher de soie'
+    cannon:
+      name: '<yellow>Canon à noyau'
+      lore:
+        - '<gray>Chargez puis tirez une boule de feu'
+    chest_enchant_special:
+      name: '<yellow>Renfort de plastron'
+      lore:
+        - '<gray>Protection contre les projectiles III + Protection contre les explosions III'
+    chest_enchant_specialized:
+      name: '<yellow>Spécialisation de plastron'
+      lore:
+        - '<gray>Protection IV'
+    soul_health:
+      name: '<yellow>Vie du ghast'
+      lore:
+        - '<gray>+20 points de vie maximum pour les ghasts de l''équipe'
+    soul_armor:
+      name: '<yellow>Armure du ghast'
+      lore:
+        - '<gray>+1 niveau d''armure pour les ghasts de l''équipe'
+    need-ghast: '<red>Ouvrez la boutique par clic droit sur votre ghast avant d''acheter'
+    bought: '<green>Acheté : <yellow>{item}'
+    chest_enchant:
+      need-chestplate: '<red>Il vous faut d''abord un plastron'
+    hard_shield:
+      name: '<yellow>Bouclier renforcé'
+      lore:
+        - '<gray>-15% de dégâts, encore -30% contre les projectiles'
+    alloy_shield:
+      name: '<gold>Bouclier en alliage'
+      lore:
+        - '<gray>-25% de dégâts, encore -40% contre les projectiles et les explosions'
+  crate:
+    key-used: '<green>Clé utilisée : la caisse a été remplie comme caisse rare'
+    key-wrong-block: '<red>La clé ne fonctionne que sur les caisses de ravitaillement'
+  build:
+    ghast-protected: '<red>Les blocs sont protégés autour du point d''apparition du ghast'
+    enemy-spawn: '<red>Impossible de poser des blocs près d''un point d''apparition ennemi'
+    banned: '<red>Ce bloc est interdit pendant la partie'
+    not-destructible: '<red>Ce bloc de la carte ne peut pas être cassé'
+    grace: '<yellow>La bordure a rétréci : les constructions à l''extérieur sont retirées dans {0} s, mettez-vous à l''abri'
+    cleared-outside: '<gray>{0} blocs de construction retirés hors de la bordure'
+  death:
+    killer-drops: '<green>{0} a laissé tomber : <yellow>{1}'
+  kill:
+    unique-reward: '<gold>Récompense de meurtre : {item}'
+    shard-reward: '<gold>Récompense de meurtre : 1 éclat de modèle'
+  result:
+    title: '<dark_gray>Résultat de la partie'
+    draw: '<gray>Égalité'
+    winner: '<gray>gagne'
+    duration: '<gray>Durée {0} min {1} s'
+    team: '<gray>'
+    team-ghasts: '<gray>Ghasts vivants : <yellow>{0}'
+    kills: '<gray>Kills : <yellow>{0}'
+    deaths: '<gray>Morts : <yellow>{0}'
+    ghast-damage: '<gray>Dégâts aux ghasts : <yellow>{0}'
+    templates: '<gray>Modèles utilisés : <yellow>{0}'
+  trade:
+    blocked-drop: '<red>Les objets liés à une voie d''amélioration ne peuvent pas être jetés'
+    blocked-chest: '<red>Les objets liés à une voie d''amélioration ne vont pas dans les coffres'
+  ghast:
+    armor-level: '<yellow>Niveau d''armure : <red>{0}'
+    skills-disabled: '<red>Les compétences du ghast sont désactivées'
+  freeze:
+    on: '<yellow>La partie a été gelée par un administrateur'
+    off: '<green>La partie a repris'
+  spectator:
+    join: '<yellow>Votre équipe a été éliminée : vous êtes désormais spectateur. Utilisez <green>/gw leave <yellow>pour partir'
+  preview:
+    item-name: '<yellow>Aperçu de la boutique / Règles'
+    item-lore:
+      - '<gray>Clic droit : voir la boutique'
+      - '<gray>/gw rules : comment jouer'
+  help:
+    currencies: 'Monnaies de la partie :'
+    page-hint: '<dark_gray>Tapez <yellow>/gw rules <gray>pour voir les autres pages ({0}/4)'
+  page-1:
+    - '<gold>━━━━━━ <yellow>Règles 1/4 : Objectif <gold>━━━━━━'
+    - '<gray>Protégez votre ghast et détruisez tous les ghasts des autres équipes pour gagner'
+    - '<gray>L''équipe qui perd tous ses ghasts est éliminée et devient spectatrice'
+  page-2:
+    - '<gold>━━━━━━ <yellow>Règles 2/4 : Ressources <gold>━━━━━━'
+    - '<gray>Minez des émeraudes et des diamants ; les noyaux lourds et charges de vent sont au centre'
+    - '<gray>Les caisses sont normales / rares / centrales ; chaque équipe commence avec 1 clé'
+    - '<gray>À la mort, vous perdez la moitié de vos ressources et 1 pièce d''équipement au hasard'
+  page-3:
+    - '<gold>━━━━━━ <yellow>Règles 3/4 : Progression <gold>━━━━━━'
+    - '<gray>Clic droit sur le ghast ou un four ouvre la boutique centrale : équipement, matériaux et modèles'
+    - '<gray>Clic droit sur la table de forge : modèle + objet + matériaux, une voie par objet'
+    - '<gray>Combinez 3 éclats de modèle pour obtenir 1 modèle de base aléatoire'
+  page-4:
+    - '<gold>━━━━━━ <yellow>Règles 4/4 : Bordure et objets uniques <gold>━━━━━━'
+    - '<gray>La bordure rétrécit 6 fois ; à l''extérieur vous subissez des dégâts et le minerai ne réapparaît plus'
+    - '<gray>Portez au plus 1 objet unique : catapulte, arbalète rapide, grappin de téléportation, arbalète lourde'
+    - '<gray>Vous êtes invulnérable pendant 5 secondes après votre réapparition'
+  # Lifetime stats across all servers (/gw stats, when not in a game)
+  lifetime:
+    title: '<gold>━━━━ <yellow>Statistiques cumulées de {0} <gold>━━━━'
+    games: '<yellow>Parties <white>{0} <gray>· <yellow>Victoires <white>{1}'
+    kd: '<yellow>Éliminations / Morts <white>{0} / {1} <gray>(K/D {2})'
+    damage: '<yellow>Dégâts au ghast <white>{0}'
+    misc: '<yellow>Ressources <white>{0} <gray>· <yellow>Améliorations <white>{1} <gray>· <yellow>Largages <white>{2} <gray>· <yellow>Trajets en ghast <white>{3}'
+    time: '<yellow>Temps de jeu <white>{0} min'
+    none: '<red>Pas encore de statistiques pour {0} (terminez une partie)'
+    unavailable: '<red>La synchronisation des statistiques est désactivée ou injoignable'
+  # Game replay (Rule 14-8)
+  replay:
+    player-only: '<red>Les rediffusions se jouent dans le monde de larène ; exécutez /gw admin replay <id de partie> en tant que joueur'
+    disabled: '<red>Les rediffusions sont désactivées (replay.enabled=false) ou le dossier est inutilisable'
+    not-found: '<red>Aucune rediffusion trouvée pour la partie <yellow>{0}'
+    loading: '<gray>Chargement de la rediffusion <yellow>{0} …'
+    corrupt: '<red>La rediffusion <yellow>{0} <red>est endommagée et ne peut pas être lue'
+    arena-busy: '<red>Larène <yellow>{0} <red>de cette rediffusion nest pas chargée, est désactivée ou occupée ; attendez quelle soit libre'
+    list-empty: '<gray>Il ny a encore aucune rediffusion (une est enregistrée après chaque partie)'
+    list-header: '<gold>==== Rediffusions disponibles ({0}) ===='
+    list-line: '<yellow>/gw admin replay <gray>{0}'
+    list-more: '<gray>… {0} rediffusions plus anciennes non affichées'
+    started: '<green>Lecture de la rediffusion <yellow>{0} <green>(arène : {1})'
+    controls: '<gray>Raccourcis : ← reculer 10 s · horloge pause / reprise · sucre changer la vitesse · → avancer 10 s · boussole suivre un joueur · barrière quitter'
+    stopped: '<green>Vous avez quitté la rediffusion'
+    finished: '<yellow>La rediffusion est terminée ; cliquez sur lhorloge pour la rejouer ou sur la barrière pour quitter'
+    paused: '<yellow>Rediffusion en pause'
+    resumed: '<green>La rediffusion reprend'
+    speed-changed: '<yellow>Vitesse de lecture : x{0}'
+    nothing-to-follow: '<red>Aucun joueur à suivre à lécran pour le moment'
+    follow-on: '<green>Vous suivez <yellow>{0}<green> ; cliquez à nouveau sur la boussole pour cesser'
+    follow-off: '<gray>Vous ne suivez plus personne'
+    ended-arena-busy: '<red>Larène est nécessaire pour une nouvelle partie ; la rediffusion a été fermée'
+    bar: '<yellow>Rediffusion <white>{0} <gray>/ {1} <dark_gray>│ <yellow>Vitesse x{2} <dark_gray>│ <gray>{3}'
+    paused-word: '<red>en pause'
+    item-back: '<yellow>Reculer de 10 secondes'
+    item-toggle: '<yellow>Pause / reprise'
+    item-speed: '<yellow>Changer la vitesse <gray>(actuellement x{0})'
+    item-forward: '<yellow>Avancer de 10 secondes'
+    item-stop: '<red>Quitter la rediffusion'
+    item-follow: '<yellow>Suivre le joueur suivant'

@@ -12,9 +12,10 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
+import top.sparkpixel.hgw.lifecycle.TaskScope;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,23 +25,33 @@ import java.util.Map;
 import java.util.UUID;
 
 /*
- * 熔炉熔炼功能：
- * 主手拿铁锭 + 副手拿铜锭 + 注视熔炉（方块或乐魂头顶的熔炉 BlockDisplay）
- * 持续 requiredTicks 后消耗铁+铜，产出一个下界合金锭。
+ * Furnace smelting feature:
+ * Hold an iron ingot in the main hand + a copper ingot in the off hand + look at a furnace (a block or the furnace BlockDisplay above the HappyGhast)
+ * After continuing for requiredTicks, consumes iron + copper and produces one netherite ingot.
+ *
+ * Lifecycle: the polling task only runs while a game is in progress and is registered in the arena's TaskScope (Arena calls startChecking / stopChecking);
+ * when the game ends it is cancelled uniformly by the task scope, so it does not spin every tick on an idle arena.
  */
 public class AlloyMaker {
     private final JavaPlugin plugin;
     private final List<Player> playersToCheck;
     private final Map<UUID, Integer> progressMap = new HashMap<>();
-    private final Map<UUID, Object> targetMap = new HashMap<>(); // 存储目标对象（Block或Entity）
+    private final Map<UUID, Object> targetMap = new HashMap<>(); // Stores the target object (Block or Entity)
     private final Map<UUID, Location> targetLocationMap = new HashMap<>();
     private final int requiredTicks = 100;
     private int taskId = -1;
-    private double blockDisplayCheckDistance = 5.0; // BlockDisplay检查距离
+    private BukkitTask ownTask;
+    private TaskScope scope;
+    private double blockDisplayCheckDistance = 5.0; // BlockDisplay check distance
 
     public AlloyMaker(JavaPlugin plugin, List<Player> playersToCheck) {
         this.plugin = plugin;
         this.playersToCheck = new ArrayList<>(playersToCheck);
+    }
+
+    /** Register the polling task with the given task scope (called by the arena; the task is cancelled automatically when the scope closes) */
+    public void setScope(TaskScope scope) {
+        this.scope = scope;
     }
 
     public void setBlockDisplayCheckDistance(double distance) {
@@ -51,27 +62,74 @@ public class AlloyMaker {
         return blockDisplayCheckDistance;
     }
 
+    /** Diagnostics: whether the polling task is actually still running */
+    public boolean isChecking() {
+        return taskId != -1 && (ownTask == null || !ownTask.isCancelled());
+    }
+
+    /** Diagnostics: number of cached entries for offline players (a value > 0 indicates a leak) */
+    public int offlineTrackedCount() {
+        int n = 0;
+        for (UUID id : progressMap.keySet()) {
+            if (Bukkit.getPlayer(id) == null) {
+                n++;
+            }
+        }
+        for (Player player : playersToCheck) {
+            if (player == null || !player.isOnline()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Look-detection interval (ticks). Running raycasts and nearby-entity sorting every frame is unnecessary (audit H-25); by default it checks every 10 ticks,
+     * and progress is accumulated by the interval so the total smelting duration stays the same.
+     */
+    private int checkIntervalTicks() {
+        int interval = plugin.getConfig().getInt("alloy.check-interval-ticks", 10);
+        return Math.max(1, Math.min(20, interval));
+    }
+
     public void startChecking() {
-        if (taskId != -1) {
+        if (isChecking()) {
             return;
         }
 
-        taskId = new BukkitRunnable() {
-            @Override
-            public void run() {
-                checkAllPlayers();
-            }
-        }.runTaskTimer(plugin, 0L, 1L).getTaskId(); // 每 tick 检查一次
+        Runnable tick = this::checkAllPlayers;
+        BukkitTask task;
+        try {
+            long interval = checkIntervalTicks();
+            task = scope != null ? scope.runTaskTimer(tick, interval, interval)
+                    : Bukkit.getScheduler().runTaskTimer(plugin, tick, 0L, interval);
+        } catch (IllegalStateException e) {
+            // Scheduler rejected the task (plugin is disabling)
+            return;
+        }
+        if (task == null || task.isCancelled()) {
+            return; // Task scope is closed: do not start now; it will be started again on the next game start
+        }
+        ownTask = task;
+        taskId = task.getTaskId();
     }
 
     public void stopChecking() {
-        if (taskId != -1) {
+        if (ownTask != null) {
+            if (scope != null) {
+                scope.cancel(ownTask);
+            } else {
+                ownTask.cancel();
+            }
+            ownTask = null;
+        } else if (taskId != -1) {
             Bukkit.getScheduler().cancelTask(taskId);
-            taskId = -1;
-            progressMap.clear();
-            targetMap.clear();
-            targetLocationMap.clear();
         }
+        taskId = -1;
+        playersToCheck.clear();
+        progressMap.clear();
+        targetMap.clear();
+        targetLocationMap.clear();
     }
 
     public void addPlayer(Player player) {
@@ -101,7 +159,7 @@ public class AlloyMaker {
 
         for (Player player : playersCopy) {
             if (!player.isOnline()) {
-                // 玩家离线，移除并清理数据
+                // Player is offline: remove them and clean up data
                 removePlayer(player);
                 continue;
             }
@@ -110,7 +168,7 @@ public class AlloyMaker {
         }
     }
 
-    /** 视线检测结果 */
+    /** Look-detection result */
     private record LookResult(boolean valid, Object target, Location location) {
     }
 
@@ -118,13 +176,13 @@ public class AlloyMaker {
         Location eyeLocation = player.getEyeLocation();
         Vector direction = eyeLocation.getDirection();
 
-        // 检查方块
-        Block targetBlock = player.getTargetBlockExact(5); // 5格范围内
+        // Check blocks
+        Block targetBlock = player.getTargetBlockExact(5); // Within 5 blocks
         if (targetBlock != null && isFurnaceBlock(targetBlock)) {
             return new LookResult(true, targetBlock, targetBlock.getLocation());
         }
 
-        // 检查BlockDisplay实体
+        // Check BlockDisplay entities
         List<Entity> nearbyEntities = player.getNearbyEntities(
                 blockDisplayCheckDistance,
                 blockDisplayCheckDistance,
@@ -134,9 +192,9 @@ public class AlloyMaker {
 
         for (Entity entity : nearbyEntities) {
             if (entity instanceof BlockDisplay blockDisplay) {
-                // 检查BlockDisplay显示的是否为熔炉
+                // Check whether the BlockDisplay shows a furnace
                 if (isFurnaceBlockDisplay(blockDisplay)) {
-                    // 检查玩家是否真的看着这个BlockDisplay
+                    // Check whether the player is actually looking at this BlockDisplay
                     if (isLookingAtEntity(player, blockDisplay, 5.0)) {
                         return new LookResult(true, blockDisplay, blockDisplay.getLocation());
                     }
@@ -168,21 +226,21 @@ public class AlloyMaker {
         Location eyeLocation = player.getEyeLocation();
         Vector direction = eyeLocation.getDirection();
 
-        // 获取实体的边界框
+        // Get the entity's bounding box
         BoundingBox entityBox = entity.getBoundingBox();
 
-        // 扩展一点点以避免精度问题
+        // Expand it slightly to avoid precision issues
         entityBox.expand(0.1, 0.1, 0.1);
 
-        // 创建从玩家眼睛位置到视线方向的射线
+        // Create a ray from the player's eye position along the view direction
         Location rayStart = eyeLocation.clone();
         Vector rayDirection = direction.clone();
 
-        // 检查射线是否与实体边界框相交
+        // Check whether the ray intersects the entity's bounding box
         Vector min = entityBox.getMin();
         Vector max = entityBox.getMax();
 
-        // 简单的射线-包围盒相交测试
+        // Simple ray-box intersection test
         double tMin = (min.getX() - rayStart.getX()) / rayDirection.getX();
         double tMax = (max.getX() - rayStart.getX()) / rayDirection.getX();
 
@@ -220,32 +278,32 @@ public class AlloyMaker {
         if (tzMin > tMin) tMin = tzMin;
         if (tzMax < tMax) tMax = tzMax;
 
-        // 检查距离是否在范围内
+        // Check whether the distance is within range
         return tMin > 0 && tMin <= maxDistance;
     }
 
     private void checkPlayer(Player player) {
         UUID uuid = player.getUniqueId();
 
-        // 检查主手是否持有铁锭
+        // Check whether the main hand holds an iron ingot
         ItemStack mainHand = player.getInventory().getItemInMainHand();
         boolean hasIronInMainHand = mainHand != null &&
                 mainHand.getType() == Material.IRON_INGOT &&
                 mainHand.getAmount() > 0;
 
-        // 检查副手是否持有铜锭
+        // Check whether the off hand holds a copper ingot
         ItemStack offHand = player.getInventory().getItemInOffHand();
         boolean hasCopperInOffHand = offHand != null &&
                 offHand.getType() == Material.COPPER_INGOT &&
                 offHand.getAmount() > 0;
 
-        // 检查视线是否看着熔炉（方块或BlockDisplay实体）
+        // Check whether the player is looking at a furnace (block or BlockDisplay entity)
         LookResult lookResult = isLookingAtValidTarget(player);
         boolean isLookingAtFurnace = lookResult.valid();
 
-        // 如果所有条件都满足
+        // If all conditions are met
         if (hasIronInMainHand && hasCopperInOffHand && isLookingAtFurnace) {
-            // 检查是否看着同一个目标
+            // Check whether the player is looking at the same target
             Object currentTarget = lookResult.target();
             Location currentLocation = lookResult.location();
 
@@ -255,44 +313,45 @@ public class AlloyMaker {
             boolean isSameTarget = false;
 
             if (lastTarget != null && currentTarget != null) {
-                // 如果都是方块，比较位置
+                // If both are blocks, compare locations
                 if (lastTarget instanceof Block lastBlock && currentTarget instanceof Block currentBlock) {
                     isSameTarget = lastBlock.getLocation().equals(currentBlock.getLocation());
                 }
-                // 如果都是实体，比较UUID
+                // If both are entities, compare UUIDs
                 else if (lastTarget instanceof Entity lastEntity && currentTarget instanceof Entity currentEntity) {
                     isSameTarget = lastEntity.getUniqueId().equals(currentEntity.getUniqueId());
                 }
-                // 如果都是位置，比较位置
+                // If both are locations, compare locations
                 else if (lastLocation != null && currentLocation != null) {
-                    isSameTarget = lastLocation.distanceSquared(currentLocation) < 0.01; // 0.1格内的误差
+                    isSameTarget = lastLocation.distanceSquared(currentLocation) < 0.01; // Tolerance within 0.1 blocks
                 }
             }
 
             if (!isSameTarget) {
-                // 看着不同的目标，重置进度
-                progressMap.put(uuid, 1);
+                // Looking at a different target: reset progress
+                progressMap.put(uuid, checkIntervalTicks());
                 targetMap.put(uuid, currentTarget);
                 targetLocationMap.put(uuid, currentLocation);
-                sendProgressMessage(player, 1);
+                sendProgressMessage(player, checkIntervalTicks());
             } else {
-                // 看着同一个目标，增加进度
-                int currentProgress = progressMap.getOrDefault(uuid, 0) + 1;
+                // Looking at the same target: increase progress
+                int step = checkIntervalTicks();
+                int currentProgress = progressMap.getOrDefault(uuid, 0) + step;
                 progressMap.put(uuid, currentProgress);
 
-                // 每20ticks发送一次进度消息
-                if (currentProgress % 20 == 0) {
+                // Send a progress message every 20 ticks
+                if (currentProgress % 20 < step) {
                     sendProgressMessage(player, currentProgress);
                 }
 
-                // 检查是否完成
+                // Check whether smelting is complete
                 if (currentProgress >= requiredTicks) {
                     giveAlloyIngot(player);
                     resetPlayerProgress(player);
                 }
             }
         } else {
-            // 条件不满足，重置进度
+            // Conditions not met: reset progress
             if (progressMap.containsKey(uuid)) {
                 sendInterruptMessage(player);
                 resetPlayerProgress(player);
@@ -319,7 +378,7 @@ public class AlloyMaker {
     }
 
     private void giveAlloyIngot(Player player) {
-        // 消耗主手铁锭
+        // Consume the iron ingot in the main hand
         ItemStack mainHand = player.getInventory().getItemInMainHand();
         if (mainHand.getType() == Material.IRON_INGOT) {
             if (mainHand.getAmount() > 1) {
@@ -329,7 +388,7 @@ public class AlloyMaker {
             }
         }
 
-        // 消耗副手铜锭
+        // Consume the copper ingot in the off hand
         ItemStack offHand = player.getInventory().getItemInOffHand();
         if (offHand.getType() == Material.COPPER_INGOT) {
             if (offHand.getAmount() > 1) {
@@ -339,7 +398,7 @@ public class AlloyMaker {
             }
         }
 
-        // 产出一个下界合金锭
+        // Produce one netherite ingot
         player.getInventory().addItem(new ItemStack(Material.NETHERITE_INGOT, 1));
         player.sendActionBar(Text.mm("<green><bold>熔炼完成！获得 1 个下界合金锭"));
         SoundUtil.play(player, "alloy-done", org.bukkit.Sound.BLOCK_BLASTFURNACE_FIRE_CRACKLE, 1.0f, 1.2f);

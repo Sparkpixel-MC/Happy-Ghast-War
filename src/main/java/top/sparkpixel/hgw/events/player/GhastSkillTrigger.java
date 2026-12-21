@@ -22,26 +22,26 @@ public class GhastSkillTrigger implements Listener {
     public void onGhastInteract(PlayerInteractAtEntityEvent e) {
         if (!(e.getRightClicked() instanceof HappyGhast)) return;
         if (!HappyGhastWar.arenas.containsKey(e.getRightClicked().getWorld().getName())) return;
-        // 仅潜行+右键触发技能；普通右键由 GhastSkillStatusListener 显示状态
+        // Only sneak+right-click triggers the skill; plain right-click displays status via GhastSkillStatusListener
         if (!e.getPlayer().isSneaking()) return;
 
         Player player = e.getPlayer();
         HappyGhast ghast = (HappyGhast) e.getRightClicked();
         Arena arena = HappyGhastWar.arenas.get(ghast.getWorld().getName());
 
-        // 检查玩家是否是乐魂的骑手（本队成员）
-        // 注意：team.getGhasts() 存的是 GameGhast 包装对象，需先由实体取出包装再比较
+        // Check whether the player is the ghast's rider (a member of this team)
+        // Note: team.getGhasts() stores GameGhast wrapper objects, so unwrap the entity first before comparing
         GameGhast targetGhast = arena.getGhasts().get(ghast);
         if (targetGhast != null && arena.getPlayerTeam(player) != null
                 && arena.getPlayerTeam(player).getGhasts().contains(targetGhast)) {
-            // 触发技能
+            // Trigger the skill
             triggerGhastSkill(arena, ghast, player);
             e.setCancelled(true);
         }
     }
 
     /**
-     * 触发乐魂技能
+     * Trigger the ghast skill
      */
     private void triggerGhastSkill(Arena arena, HappyGhast ghast, Player player) {
         GameGhast gameGhast = null;
@@ -54,10 +54,10 @@ public class GhastSkillTrigger implements Listener {
 
         if (gameGhast == null) return;
 
-        // 使用技能
+        // Use the skill
         gameGhast.useSkill(player);
 
-        // 显示冷却信息
+        // Show cooldown info
         String cooldownInfo = gameGhast.getSkillCooldownInfo();
         Text.send(player, "<gold>技能状态: " + cooldownInfo);
     }

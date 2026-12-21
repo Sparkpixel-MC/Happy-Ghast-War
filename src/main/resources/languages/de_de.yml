@@ -1,4 +1,4 @@
-# de_de.yml (德语)
+# de_de.yml (German)
 commands:
   main-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
@@ -24,6 +24,13 @@ commands:
     - '<yellow>/gw admin backup <Weltname> <gray> - <aqua>Karte sichern (Stellen Sie sicher, dass keine Spieler in der Zielwelt sind)'
     - '<yellow>/gw admin addchest <gray> - <aqua>Beutekiste hinzufügen (Auf Truhe zielen)'
     - '<yellow>/gw admin removechest <gray> - <aqua>Beutekiste entfernen (Auf Truhe zielen)'
+    - '<yellow>/gw admin reload <gray> - <aqua>Konfiguration neu laden'
+    - '<yellow>/gw admin addchest [normal|rare|center] <gray> - <aqua>Vorratskiste mit Stufe registrieren (daraufschauen)'
+    - '<yellow>/gw admin settemplateprice <Vorlage> <Preis> <gray> - <aqua>Preis einer Vorlage setzen (z. B. protection 10E)'
+    - '<yellow>/gw admin setuplimit <Vorlage> <Anzahl> <gray> - <aqua>Kauflimit pro Team setzen'
+    - '<yellow>/gw admin endgame <Arena> [Team] <gray> - <aqua>Spiel beenden (optional für ein Team)'
+    - '<yellow>/gw admin freeze [on|off] <gray> - <aqua>Spiel einfrieren / fortsetzen'
+    - '<yellow>/gw admin rollback <gray> - <aqua>Arena auf die Vorlage zurücksetzen'
   party-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
     - '<green>Team-Befehle:'
@@ -50,6 +57,47 @@ commands:
   cant-select-game: '<red>Sie können auf diesem Node-Server kein Spiel auswählen. Verwenden Sie zuerst <gray>/gw leave<red>.'
   join-spectator: '<yellow>Sie sind als Zuschauer beigetreten. Verwenden Sie <gray>/gw leave<yellow> zum Verlassen!'
   lobby-not-allow: '<yellow>Du kannst die Lobby nicht in der Arena einrichten!'
+  # ---- 3.0: command system / waiting rooms / world lifecycle ----
+  need-player: '<red>Dieser Befehl kann nur von Spielern ausgeführt werden'
+  main-list-admin:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Befehle'
+    - '<yellow>/gw join [<Welt>] <gray> - <aqua>Spiel / Warteraum beitreten'
+    - '<yellow>/gw leave <gray> - <aqua>Spiel / Warteraum verlassen'
+    - '<yellow>/gw gui <gray> - <aqua>Spielmenü öffnen'
+    - '<yellow>/gw status <gray> - <aqua>Arena-Status anzeigen'
+    - '<yellow>/gw stats <gray> - <aqua>Eigene Statistik anzeigen'
+    - '<yellow>/gw admin <gray> - <aqua>Admin-Befehle anzeigen'
+    - '<yellow>/gw debug <gray> - <aqua>Debug-Befehle'
+    - '<yellow>/gw doctor <gray> - <aqua>Laufzeit-Prüfung'
+    - '<yellow>/gw selftest <world|schedule|stats|hud> <gray> - <aqua>Plugin-Selbsttests'
+    - '<yellow>/gw shop <gray> - <aqua>Kernladen öffnen / Vorschau'
+    - '<yellow>/gw rules <gray> - <aqua>Spielregeln'
+  admin-list-console:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Admin-Befehle (Konsole)'
+    - '<yellow>/hgw admin reload <gray> - <aqua>Konfiguration neu laden'
+    - '<yellow>/hgw admin endgame <Arena> <gray> - <aqua>Spiel auf dieser Arena beenden'
+    - '<yellow>/hgw admin resetgame <Arena> <gray> - <aqua>Arena zurücksetzen'
+    - '<yellow>/hgw admin enable|disable <Arena> <gray> - <aqua>Arena aktivieren / deaktivieren'
+    - '<yellow>/hgw admin backup <Arena> <gray> - <aqua>Aktuelle Welt als Vorlage veröffentlichen (Arena muss deaktiviert und leer sein)'
+    - '<yellow>/hgw doctor <gray> - <aqua>Laufzeit-Prüfung'
+    - '<yellow>/hgw selftest world|schedule|stats <gray> - <aqua>Plugin-Selbsttests'
+  serverFull: '<red>Dieser Server ist voll. Bitte versuche es später erneut oder wähle einen anderen Server!'
+  noArenaAvailable: '<red>Es gibt aktuell kein Spiel, dem du beitreten kannst!'
+  gameAlreadyRunning: '<red>Das Spiel hat bereits begonnen!'
+  gameFull: '<red>Dieses Spiel ist voll!'
+  world-not-found: '<red>Keine Slime-Vorlage mit diesem Namen gefunden'
+  world-load-failed: '<red>Welt konnte nicht geladen werden'
+  waiting-loading: '<yellow>Ein Warteraum wird vorbereitet...'
+  waiting-joined: '<green>Warteraum <yellow>{room} <gray>({count}/{max}) <green>beigetreten'
+  waiting-left: '<yellow>Du hast den Warteraum verlassen'
+  waiting-countdown: '<green>Das Spiel beginnt in <yellow>{time} <green>Sekunden'
+  waiting-cancelled: '<red>Zu wenige Spieler, Countdown abgebrochen'
+  waiting-load-failed: '<red>Der Warteraum konnte nicht geladen werden; du bist zurück in der Lobby'
+  no-arena-free: '<red>Derzeit ist keine Arena frei; du bist zurück in der Lobby'
+  start-failed: '<red>Spielstart fehlgeschlagen; du bist zurück in der Lobby'
+  waiting-reloaded: '<yellow>Die Warteraum-Einstellungen wurden neu geladen; du hast den Warteraum verlassen'
 upgrade:
   iron-ingot: 'Eisenbarren'
   oak-log: 'Eichenholz'
@@ -140,6 +188,8 @@ game:
   kill-streak-3: '{0}{1} <gold>im Rausch - <yellow>3 <gold>Kills!'
   kill-streak-5: '{0}{1} <red>nicht aufzuhalten - <yellow>5 <red>Kills!'
   kill-streak-8: '{0}{1} <dark_red><bold>GOTTGLEICH! <yellow>8 <dark_red><bold>Kills!'
+  # ---- 3.0 ----
+  timeout-tie: '<yellow>Die Zeit ist um! Ghast-Anzahl, Leben und Kills sind gleich - Unentschieden!'
 bossbar:
   develop: "Entwicklungsphase <yellow><bold>{0}s<reset> verbleibend"
   battle: "Grenze schrumpft in <yellow><bold>{0}s"
@@ -149,6 +199,9 @@ border:
   shrink-start: '<red>Die Grenze schrumpft! Begib dich in die sichere Zone!'
   shrink-stop: '<green>Das Schrumpfen der Grenze wurde gestoppt!'
   outside-damage: '<red>Du bist außerhalb der Grenze! Du erleidest {damage} Schaden pro Sekunde, {distance} Blöcke von der sicheren Zone'
+  # ---- 3.0 ----
+  shrink-soon: '<red>Der Rand schrumpft in <yellow>{time} <red>Sekunden - bring dich in Sicherheit!'
+  ghast-outside: '{0}{1}<red>-Ghast ist außerhalb des Randes! <yellow>Bring ihn zurück in die sichere Zone'
 item:
   lobby-bed-name: '<yellow>Zurück zur Lobby'
   lobby-bed-lore:
@@ -200,3 +253,365 @@ scoreboard:
     - '{team8}'
     - ''
     - '<yellow>{serverIp}'
+# ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
+rules:
+  currency:
+    emerald: 'Smaragd'
+    diamond: 'Diamant'
+    heavy_core: 'Schwerer Kern'
+    wind_charge: 'Windstoß'
+    template_shard: 'Vorlagenscherbe'
+    netherite: 'Netheritbarren'
+  shard:
+    lore:
+      - '<gray>3 Scherben ergeben im Laden <yellow>1 zufällige Basisvorlage'
+      - '<dark_gray>Schutz / Schärfe / Bogenschießen / Effizienz'
+  key:
+    name: '<gold>Schlüssel für Vorratskisten'
+    lore:
+      - '<gray>Rechtsklick auf eine Vorratskiste: wird als <yellow>seltene Kiste <gray>befüllt'
+  template:
+    protection:
+      name: '<aqua>Schutzvorlage'
+      desc:
+        - '<gray>Für ein Rüstungsteil: erhält <white>Schutz I'
+        - '<gray>bis Schutz VII steigerbar'
+      lore:
+        - '<gray>Am Schmiedetisch auf ein Rüstungsteil anwenden'
+    sharpness:
+      name: '<aqua>Schärfevorlage'
+      desc:
+        - '<gray>Für Schwert / Axt / Speer: erhält <white>Schärfe I'
+        - '<gray>bis Schärfe VII steigerbar'
+      lore:
+        - '<gray>Am Schmiedetisch auf Schwert, Axt oder Speer anwenden'
+    archery:
+      name: '<aqua>Bogenschütze-Vorlage'
+      desc:
+        - '<gray>Für einen Bogen: erhält <white>Unendlichkeit + Stärke I'
+        - '<gray>Stärke bis VII steigerbar'
+      lore:
+        - '<gray>Am Schmiedetisch auf einen Bogen anwenden'
+    efficiency:
+      name: '<aqua>Effizienzvorlage'
+      desc:
+        - '<gray>Für eine Spitzhacke: erhält <white>Effizienz I'
+        - '<gray>bis Effizienz VII steigerbar'
+      lore:
+        - '<gray>Am Schmiedetisch auf eine Spitzhacke anwenden'
+    maul:
+      name: '<gold>Streitkolben-Vorlage'
+      desc:
+        - '<gray>Schaltet den Streitkolben-Upgradebaum frei'
+        - '<gray>Schärfe / Dichte / Durchbruch gleichzeitig möglich'
+      lore:
+        - '<gray>Am Schmiedetisch auf einen Streitkolben anwenden'
+    wind_burst:
+      name: '<gold>Windstoßvorlage'
+      desc:
+        - '<gray>Schaltet die Windstoß-Linie des Streitkolbens frei'
+        - '<gray>nur für einen bereits freigeschalteten Streitkolben'
+      lore:
+        - '<gray>Am Schmiedetisch auf einen freigeschalteten Streitkolben anwenden'
+    harness:
+      name: '<gold>Geschirr-Vorlage'
+      desc:
+        - '<gray>Bindet und verstärkt das Geschirr eures Ghasts'
+        - '<gray>max. 2 Bindungen pro Team'
+      lore:
+        - '<gray>Rechtsklick auf den Ghast, Upgrade im Laden'
+    crossbow:
+      name: '<aqua>Armbrustvorlage'
+      desc:
+        - '<gray>Für eine Armbrust: erhält <white>Schnellladen I'
+      lore:
+        - '<gray>Am Schmiedetisch auf eine Armbrust anwenden'
+  enchant:
+    protection: 'Schutz'
+    sharpness: 'Schärfe'
+    power: 'Stärke'
+    infinity: 'Unendlichkeit'
+    unbreaking: 'Haltbarkeit'
+    efficiency: 'Effizienz'
+    quick_charge: 'Schnellladen'
+    piercing: 'Durchschuss'
+    density: 'Dichte'
+    breach: 'Durchbruch'
+    wind_burst: 'Windstoß'
+  tier:
+    label: 'T{0} {1}'
+    t0: 'Unverbessert'
+    t1: 'Upgrade I'
+    t2: 'Upgrade II'
+    t3: 'Upgrade III'
+    t4: 'Upgrade IV'
+    t5: 'Upgrade V'
+    t6: 'Upgrade VI'
+    t7: 'Upgrade VII'
+  unique:
+    cannon:
+      charging: '<gold>Lädt auf...'
+      name: '<yellow>Kernkanone'
+      lore:
+        - '<gray>Rechtsklick halten: lädt auf und feuert eine Feuerkugel'
+        - '<dark_gray>Altgegenstand'
+    teleport_hook:
+      marked: '<green>Position merken: nochmal einholen zum Teleportieren'
+      no-spot: '<red>Noch keine Position! Warte, bis der Haken landet'
+      name: '<yellow>Teleportationshaken'
+      lore:
+        - '<gray>Einwerfen markiert einen Punkt, Einholen teleportiert'
+        - '<dark_gray>15 s Abklingzeit'
+    catapult:
+      name: '<yellow>Katapult'
+      lore:
+        - '<gray>Rechtsklick: schleudert dich in Blickrichtung'
+        - '<dark_gray>20 s Abklingzeit'
+    rapid_crossbow:
+      name: '<yellow>Schnellfeuer-Armbrust'
+      lore:
+        - '<gray>Lädt nach jedem Schuss automatisch nach'
+        - '<dark_gray>benutzt Pfeile aus dem Inventar'
+    heavy_crossbow:
+      name: '<yellow>Schwere Armbrust'
+      lore:
+        - '<gray>Pfeile fliegen gerade und treffen hart'
+        - '<dark_gray>langsames Schießen'
+  harness:
+    name: '<gold>Ghast-Geschirr'
+    tier: '<gray>Aktuell: <yellow>T{0} <dark_gray>({1})'
+    bindings: '<gray>Team-Bindungen <yellow>{0}<gray>/<yellow>{1}'
+    next: '<gray>Nächste Stufe: <yellow>{1}'
+    need-template: '<gray>Die erste Bindung braucht 1 Geschirr-Vorlage'
+    locked: '<red>Das Geschirr kann nicht abgenommen oder getauscht werden'
+    not-yours: '<red>Das ist nicht euer Ghast'
+    max-bindings: '<red>Dein Team hat bereits 2 Geschirr-Bindungen'
+    upgraded: '<green>Geschirr auf T{0} verbessert: {1}'
+    effect:
+      t0: 'Ungebunden'
+      t1: 'Tempo +25%'
+      t2: 'Tempo +50%'
+      t3: 'Tempo +100%'
+      t4: 'Tempo +100% und langsame Regeneration'
+  forge:
+    title: '<dark_gray>Schmiedetisch'
+    info: '<yellow>So funktioniert Schmieden'
+    info-lore:
+      - '<gray>Links eine <yellow>Upgrade-Vorlage<gray>, in die Mitte den <yellow>Gegenstand'
+      - '<gray>rechts auf das Ergebnis klicken'
+      - '<gray>Die Vorlage wird einmal verbraucht, danach nur noch Material'
+      - '<red>Gebundene Gegenstände sind nicht handelbar und bleiben beim Tod'
+    slot-template: '<yellow>Vorlagen-Slot'
+    slot-equipment: '<yellow>Ausrüstungs-Slot'
+    slot-material: '<yellow>Benötigte Materialien'
+    material-from-inventory: '<dark_gray>aus dem Inventar'
+    result: '<gray>Ergebnis: <yellow>T{0} <dark_gray>({1})'
+    consumes-template: '<red>Verbraucht 1 Vorlage'
+    bound-lore:
+      - '<red>An eine Upgradelinie gebunden: kann nicht weggeworfen, in Kisten gelegt oder beim Tod verloren werden'
+    click-upgrade: '<green>Klicken zum Upgraden'
+    netherite-option-lore:
+      - '<gray>Optional: 1 zusätzlicher Netheritbarren verbessert das Material zu Netherit'
+    netherite-on: '<green>Material-Upgrade: an'
+    netherite-off: '<gray>Material-Upgrade: aus'
+    pick-line: '<gray>Mit den Knöpfen unten die jeweilige Linie verbessern'
+    need-wind-unlock: '<gray>Erfordert zuerst die Windstoßvorlage'
+    need-mace-unlock: '<gray>Streitkolben zuerst mit der Streitkolben-Vorlage freischalten'
+    already-bound: '<red>Dieser Streitkolben ist bereits freigeschaltet'
+    wrong-item: '<red>Diese Vorlage passt nicht auf diesen Gegenstand'
+    put-template: '<gray>Links eine Upgrade-Vorlage einlegen'
+    put-equipment: '<gray>In die Mitte den Gegenstand einlegen'
+    max: '<green>Bereits auf der höchsten Stufe'
+    not-a-template: '<red>In diesen Slot passen nur Upgrade-Vorlagen'
+    not-upgradable: '<red>Dieser Gegenstand kann nicht verbessert werden'
+    owner: '<dark_gray>Gebunden an: <gray>{0}'
+    done: '<green>Geschmiedet: T{0} {1}'
+    line:
+      maul_sharpness: 'Schärfelinie'
+      maul_density: 'Dichtelinie'
+      maul_breach: 'Durchbruchlinie'
+      maul_wind_burst: 'Windstoßlinie'
+  shop:
+    title: '<dark_gray>Kernladen'
+    info: '<yellow>Deine Materialien'
+    info-lore:
+      - '<gray>Währungen und Material im Spiel'
+    carry: '<dark_gray>Tragelimit {0}'
+    unique-limit: '<gray>Spezialgegenstände <yellow>{0}<gray>/<yellow>{1}'
+    limit: '<gray>Vom Team gekauft <yellow>{0}<gray>/<yellow>{1}'
+    unlimited: '<gray>Vom Team gekauft <yellow>{0}'
+    click-buy: '<green>Klicken zum Kaufen'
+    preview-only: '<gray>Kaufen geht erst nach Spielbeginn'
+    team-chest: '<gold>Team-Truhe'
+    team-chest-lore:
+      - '<gray>Klicken, um die Team-Truhe zu öffnen'
+    need-team: '<red>Vorlagen gibt es erst nach der Teameinteilung'
+    shard-craft: '<yellow>Vorlage herstellen'
+    shard-craft-lore: '<gray>3 Scherben (du hast {1}) ergeben <yellow>1 zufällige Basisvorlage'
+    forge-lore:
+      - '<gray>Klicken, um den Schmiedetisch zu öffnen'
+      - '<gray>Ausrüstung mit Vorlagen verbessern'
+    extras: '<gold>Extras'
+    extras-lore:
+      - '<gray>Alte Gegenstände und Upgrades'
+    back: '<yellow>Zurück'
+    back-lore:
+      - '<gray>Zurück zum Laden'
+    not-enough: '<red>Zu wenig Material, es fehlt: <yellow>{0}'
+    bought: '<green>Gekauft: <yellow>{item}'
+    limit-reached: '<red>Dein Team hat das Limit von {1} für {0} erreicht'
+    carry-reached: '<red>Das Tragelimit für {0} ist {1}'
+    craft-need: '<red>Du brauchst {0} Vorlagenscherben (du hast {1})'
+    craft-done: '<green>Hergestellt: <yellow>{item}'
+    maxed: '<gray>Bereits auf der höchsten Stufe'
+  extra:
+    arrow_maker:
+      name: '<yellow>Pfeilherstellung'
+      lore:
+        - '<gray>1 Stamm ergibt 5 Pfeile'
+      need-log: '<red>Du brauchst 1 Stamm'
+    shield:
+      name: '<yellow>Schild'
+      lore:
+        - '<gray>Hartschild, dann Legierungsschild'
+    shovel:
+      name: '<yellow>Eisenschaufel'
+      lore:
+        - '<gray>Behutsamkeit'
+    cannon:
+      name: '<yellow>Kernkanone'
+      lore:
+        - '<gray>Aufladen und eine Feuerkugel abfeuern'
+    chest_enchant_special:
+      name: '<yellow>Brustharnisch-Verstärkung'
+      lore:
+        - '<gray>Projektilschutz III + Explosionsschutz III'
+    chest_enchant_specialized:
+      name: '<yellow>Brustharnisch-Spezialisierung'
+      lore:
+        - '<gray>Schutz IV'
+    soul_health:
+      name: '<yellow>Ghast-Leben'
+      lore:
+        - '<gray>+20 maximale Leben für die Ghasts des Teams'
+    soul_armor:
+      name: '<yellow>Ghast-Rüstung'
+      lore:
+        - '<gray>+1 Rüstungsstufe für die Ghasts des Teams'
+    need-ghast: '<red>Öffne den Laden zuerst per Rechtsklick auf deinen Ghast'
+    bought: '<green>Gekauft: <yellow>{item}'
+    chest_enchant:
+      need-chestplate: '<red>Du brauchst zuerst einen Brustharnisch'
+    hard_shield:
+      name: '<yellow>Hartschild'
+      lore:
+        - '<gray>-15% Schaden, gegen Projektile weitere -30%'
+    alloy_shield:
+      name: '<gold>Legierungsschild'
+      lore:
+        - '<gray>-25% Schaden, gegen Projektile und Explosionen weitere -40%'
+  crate:
+    key-used: '<green>Schlüssel benutzt: die Kiste wurde als seltene Kiste befüllt'
+    key-wrong-block: '<red>Der Schlüssel funktioniert nur an Vorratskisten'
+  build:
+    ghast-protected: '<red>Um den Ghast-Spawnpunkt sind Blöcke geschützt'
+    enemy-spawn: '<red>Kein Platzieren von Blöcken in der Nähe feindlicher Spawnpunkte'
+    banned: '<red>Dieser Block ist im Spiel nicht erlaubt'
+    not-destructible: '<red>Dieser Kartenblock kann nicht abgebaut werden'
+    grace: '<yellow>Der Rand ist geschrumpft: Bauten außerhalb werden in {0} s entfernt, bring dich in Sicherheit'
+    cleared-outside: '<gray>{0} Baublöcke außerhalb des Randes entfernt'
+  death:
+    killer-drops: '<green>{0} hat fallen gelassen: <yellow>{1}'
+  kill:
+    unique-reward: '<gold>Kill-Belohnung: {item}'
+    shard-reward: '<gold>Kill-Belohnung: 1 Vorlagenscherbe'
+  result:
+    title: '<dark_gray>Spiel-Ergebnis'
+    draw: '<gray>Unentschieden'
+    winner: '<gray>gewinnt'
+    duration: '<gray>Dauer {0} min {1} s'
+    team: '<gray>'
+    team-ghasts: '<gray>Lebende Ghasts: <yellow>{0}'
+    kills: '<gray>Kills: <yellow>{0}'
+    deaths: '<gray>Tode: <yellow>{0}'
+    ghast-damage: '<gray>Ghast-Schaden: <yellow>{0}'
+    templates: '<gray>Benutzte Vorlagen: <yellow>{0}'
+  trade:
+    blocked-drop: '<red>An eine Upgradelinie gebundene Gegenstände können nicht weggeworfen werden'
+    blocked-chest: '<red>An eine Upgradelinie gebundene Gegenstände passen nicht in Kisten'
+  ghast:
+    armor-level: '<yellow>Rüstungsstufe: <red>{0}'
+    skills-disabled: '<red>Die Ghast-Fähigkeiten sind deaktiviert'
+  freeze:
+    on: '<yellow>Das Spiel wurde von einem Admin eingefroren'
+    off: '<green>Das Spiel wurde fortgesetzt'
+  spectator:
+    join: '<yellow>Dein Team wurde eliminiert, du schaust jetzt zu. Mit <green>/gw leave <yellow>verlassen'
+  preview:
+    item-name: '<yellow>Laden-Vorschau / Regeln'
+    item-lore:
+      - '<gray>Rechtsklick: Laden ansehen'
+      - '<gray>/gw rules: Spielregeln'
+  help:
+    currencies: 'Währungen im Spiel:'
+    page-hint: '<dark_gray>Mit <yellow>/gw rules <gray>weitere Seiten ansehen ({0}/4)'
+  page-1:
+    - '<gold>━━━━━━ <yellow>Regeln 1/4: Ziel <gold>━━━━━━'
+    - '<gray>Beschütze deinen Ghast und zerstöre alle Ghasts der anderen Teams'
+    - '<gray>Ein Team ohne Ghasts scheidet aus und schaut zu'
+  page-2:
+    - '<gold>━━━━━━ <yellow>Regeln 2/4: Ressourcen <gold>━━━━━━'
+    - '<gray>Grabe Smaragde und Diamanten; schwere Kerne und Windstöße liegen im Zentrum'
+    - '<gray>Vorratskisten gibt es als normal / selten / Mitte; jedes Team startet mit 1 Schlüssel'
+    - '<gray>Beim Tod verlierst du die Hälfte deiner Ressourcen und 1 zufälligen Ausrüstungsgegenstand'
+  page-3:
+    - '<gold>━━━━━━ <yellow>Regeln 3/4: Entwicklung <gold>━━━━━━'
+    - '<gray>Rechtsklick auf Ghast oder Ofen öffnet den Kernladen: Ausrüstung, Material und Vorlagen'
+    - '<gray>Rechtsklick auf den Schmiedetisch: Vorlage + Gegenstand + Material, eine Linie pro Gegenstand'
+    - '<gray>3 Vorlagenscherben ergeben 1 zufällige Basisvorlage'
+  page-4:
+    - '<gold>━━━━━━ <yellow>Regeln 4/4: Rand und Spezialgegenstände <gold>━━━━━━'
+    - '<gray>Der Rand schrumpft 6-mal; außerhalb nimmst du Schaden und Erz erscheint nicht neu'
+    - '<gray>Trage höchstens 1 Spezialgegenstand: Katapult, Schnellfeuer-Armbrust, Teleportationshaken, Schwere Armbrust'
+    - '<gray>Nach dem Respawn bist du 5 Sekunden unverwundbar'
+  # Lifetime stats across all servers (/gw stats, when not in a game)
+  lifetime:
+    title: '<gold>━━━━ <yellow>Gesamtstatistik von {0} <gold>━━━━'
+    games: '<yellow>Spiele <white>{0} <gray>· <yellow>Siege <white>{1}'
+    kd: '<yellow>Kills / Tode <white>{0} / {1} <gray>(K/D {2})'
+    damage: '<yellow>Ghast-Schaden <white>{0}'
+    misc: '<yellow>Rohstoffe <white>{0} <gray>· <yellow>Upgrades <white>{1} <gray>· <yellow>Luftpost <white>{2} <gray>· <yellow>Ghast-Ritte <white>{3}'
+    time: '<yellow>Spielzeit <white>{0} Min.'
+    none: '<red>Noch keine Gesamtstatistik für {0} (erst nach einem Spiel)'
+    unavailable: '<red>Serverübergreifende Statistik ist deaktiviert oder nicht erreichbar'
+  # Game replay (Rule 14-8)
+  replay:
+    player-only: '<red>Wiederholungen laufen in der Arena-Welt; führe /gw admin replay <Spiel-ID> als Spieler aus'
+    disabled: '<red>Wiederholungen sind deaktiviert (replay.enabled=false) oder der Ordner ist nicht nutzbar'
+    not-found: '<red>Keine Wiederholung für das Spiel <yellow>{0} <red>gefunden'
+    loading: '<gray>Lade Wiederholung <yellow>{0} …'
+    corrupt: '<red>Die Wiederholung <yellow>{0} <red>ist beschädigt und kann nicht gelesen werden'
+    arena-busy: '<red>Die Arena <yellow>{0} <red>dieser Wiederholung ist nicht geladen, deaktiviert oder belegt; warte, bis sie frei ist'
+    list-empty: '<gray>Es gibt noch keine Wiederholungen (nach jedem Spiel wird eine gespeichert)'
+    list-header: '<gold>==== Verfügbare Wiederholungen ({0}) ===='
+    list-line: '<yellow>/gw admin replay <gray>{0}'
+    list-more: '<gray>… {0} ältere Wiederholungen nicht angezeigt'
+    started: '<green>Wiederholung <yellow>{0} <green>gestartet (Arena: {1})'
+    controls: '<gray>Schnellleiste: ← 10 s zurück · Uhr Pause / Weiter · Zucker Geschwindigkeit · → 10 s vor · Kompass Spieler folgen · Barriere beenden'
+    stopped: '<green>Wiederholung verlassen'
+    finished: '<yellow>Die Wiederholung ist am Ende; klicke die Uhr, um erneut zu spielen, oder die Barriere zum Beenden'
+    paused: '<yellow>Wiederholung pausiert'
+    resumed: '<green>Wiederholung läuft weiter'
+    speed-changed: '<yellow>Wiedergabegeschwindigkeit: x{0}'
+    nothing-to-follow: '<red>Auf dem Bildschirm ist kein Spieler zum Folgen'
+    follow-on: '<green>Du folgst <yellow>{0}<green>; klicke den Kompass erneut, um aufzuhören'
+    follow-off: '<gray>Folgen beendet'
+    ended-arena-busy: '<red>Die Arena wird für ein neues Spiel benötigt; die Wiederholung wurde beendet'
+    bar: '<yellow>Wiederholung <white>{0} <gray>/ {1} <dark_gray>│ <yellow>Tempo x{2} <dark_gray>│ <gray>{3}'
+    paused-word: '<red>pausiert'
+    item-back: '<yellow>10 Sekunden zurück'
+    item-toggle: '<yellow>Pause / Weiter'
+    item-speed: '<yellow>Tempo wechseln <gray>(jetzt x{0})'
+    item-forward: '<yellow>10 Sekunden vor'
+    item-stop: '<red>Wiederholung beenden'
+    item-follow: '<yellow>Dem nächsten Spieler folgen'

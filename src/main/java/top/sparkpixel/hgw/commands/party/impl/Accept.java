@@ -26,7 +26,7 @@ public class Accept extends PartyCommand {
         }
         if (params.isEmpty()) return;
         String inviterName = params.get(0);
-        // 查找邀请者的队伍
+        // Find the inviter's party
         Player inviter = Bukkit.getPlayer(inviterName);
         if (inviter == null || !inviter.isOnline()) {
             Text.send(player, "<red>玩家 " + inviterName + " 不在线!");

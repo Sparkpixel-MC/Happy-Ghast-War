@@ -69,7 +69,8 @@ public abstract class GWCommand {
         return ImmutableSet.<String>builder().add(this.command).addAll(this.alias).build();
     }
 
-    public void evaluate(CommandSender commandSender, String s, List<String> params){}
+    /** Execution entry point for non-player senders (console, command blocks, etc.). The default implementation does nothing; subcommands that support the console must override this method. */
+    public void evaluate(HappyGhastWar happyGhastWar, CommandSender commandSender, String s, List<String> params) {}
 
     public void evaluate(HappyGhastWar happyGhastWar, Player commandSender, String s, List<String> params) throws IOException {}
 

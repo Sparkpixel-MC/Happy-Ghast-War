@@ -1,4 +1,4 @@
-# ru_ru.yml (俄语)
+# ru_ru.yml (Russian)
 commands:
   main-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
@@ -24,6 +24,13 @@ commands:
     - '<yellow>/gw admin backup <Название мира> <gray> - <aqua>Создать резервную копию карты (Убедитесь, что в целевом мире нет игроков)'
     - '<yellow>/gw admin addchest <gray> - <aqua>Добавить сундук с лутом (Нацельтесь на сундук)'
     - '<yellow>/gw admin removechest <gray> - <aqua>Удалить сундук с лутом (Нацельтесь на сундук)'
+    - '<yellow>/gw admin reload <gray> - <aqua>Перезагрузить конфигурацию'
+    - '<yellow>/gw admin addchest [normal|rare|center] <gray> - <aqua>зарегистрировать ящик с уровнем (смотрите на него)'
+    - '<yellow>/gw admin settemplateprice <шаблон> <цена> <gray> - <aqua>задать цену шаблона (напр. protection 10E)'
+    - '<yellow>/gw admin setuplimit <шаблон> <число> <gray> - <aqua>задать лимит покупки на команду'
+    - '<yellow>/gw admin endgame <арена> [команда] <gray> - <aqua>завершить матч (можно указать команду)'
+    - '<yellow>/gw admin freeze [on|off] <gray> - <aqua>заморозить / возобновить матч'
+    - '<yellow>/gw admin rollback <gray> - <aqua>вернуть арену к шаблону'
   party-list:
     - '<gold>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'
     - '<green>Команды отряда:'
@@ -50,6 +57,47 @@ commands:
   cant-select-game: '<red>Вы не можете выбрать игру на этом нод-сервере. Сначала используйте <gray>/gw leave<red>.'
   join-spectator: '<yellow>Вы присоединились как наблюдатель. Используйте <gray>/gw leave<yellow>, чтобы выйти!'
   lobby-not-allow: '<yellow>Вы не можете установить лобби на арене!'
+  # ---- 3.0: command system / waiting rooms / world lifecycle ----
+  need-player: '<red>Эту команду может выполнить только игрок'
+  main-list-admin:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Команды'
+    - '<yellow>/gw join [<мир>] <gray> - <aqua>Войти в игру / комнату ожидания'
+    - '<yellow>/gw leave <gray> - <aqua>Покинуть игру / комнату ожидания'
+    - '<yellow>/gw gui <gray> - <aqua>Открыть меню игры'
+    - '<yellow>/gw status <gray> - <aqua>Показать состояние арены'
+    - '<yellow>/gw stats <gray> - <aqua>Показать свою статистику'
+    - '<yellow>/gw admin <gray> - <aqua>Список команд администратора'
+    - '<yellow>/gw debug <gray> - <aqua>Отладочные команды'
+    - '<yellow>/gw doctor <gray> - <aqua>Проверка состояния во время работы'
+    - '<yellow>/gw selftest <world|schedule|stats|hud> <gray> - <aqua>Самопроверка плагина'
+    - '<yellow>/gw shop <gray> - <aqua>открыть главный магазин / просмотр'
+    - '<yellow>/gw rules <gray> - <aqua>как играть'
+  admin-list-console:
+    - '<gold>━━━━━━━━━━━━━━━━━━━━'
+    - '<green>Команды администратора (консоль)'
+    - '<yellow>/hgw admin reload <gray> - <aqua>Перезагрузить конфигурацию'
+    - '<yellow>/hgw admin endgame <арена> <gray> - <aqua>Завершить игру на арене'
+    - '<yellow>/hgw admin resetgame <арена> <gray> - <aqua>Принудительно сбросить арену'
+    - '<yellow>/hgw admin enable|disable <арена> <gray> - <aqua>Включить / отключить арену'
+    - '<yellow>/hgw admin backup <арена> <gray> - <aqua>Опубликовать текущий мир как шаблон (арена должна быть отключена и пуста)'
+    - '<yellow>/hgw doctor <gray> - <aqua>Проверка состояния'
+    - '<yellow>/hgw selftest world|schedule|stats <gray> - <aqua>Самопроверка плагина'
+  serverFull: '<red>Сервер переполнен. Попробуйте позже или выберите другой сервер!'
+  noArenaAvailable: '<red>Сейчас нет игры, к которой можно присоединиться!'
+  gameAlreadyRunning: '<red>Игра уже началась!'
+  gameFull: '<red>Эта игра заполнена!'
+  world-not-found: '<red>Slime-шаблон с таким именем не найден'
+  world-load-failed: '<red>Не удалось загрузить мир'
+  waiting-loading: '<yellow>Готовим комнату ожидания...'
+  waiting-joined: '<green>Вы вошли в комнату ожидания <yellow>{room} <gray>({count}/{max})'
+  waiting-left: '<yellow>Вы покинули комнату ожидания'
+  waiting-countdown: '<green>Игра начнётся через <yellow>{time} <green>сек'
+  waiting-cancelled: '<red>Недостаточно игроков, отсчёт отменён'
+  waiting-load-failed: '<red>Не удалось загрузить комнату ожидания; вы возвращены в лобби'
+  no-arena-free: '<red>Сейчас нет свободной арены; вы возвращены в лобби'
+  start-failed: '<red>Не удалось начать игру; вы возвращены в лобби'
+  waiting-reloaded: '<yellow>Настройки комнат ожидания перезагружены; вы покинули комнату'
 upgrade:
   iron-ingot: 'Железный слиток'
   oak-log: 'Дубовое бревно'
@@ -140,6 +188,8 @@ game:
   kill-streak-3: '{0}{1} <gold>в кураже - <yellow>3 <gold>убийства!'
   kill-streak-5: '{0}{1} <red>непреодолим - <yellow>5 <red>убийств!'
   kill-streak-8: '{0}{1} <dark_red><bold>БОГ ВОЙНЫ! <yellow>8 <dark_red><bold>убийств!'
+  # ---- 3.0 ----
+  timeout-tie: '<yellow>Время вышло! Количество гастов, здоровье и убийства равны — ничья!'
 bossbar:
   develop: "Фаза развития <yellow><bold>{0}с<reset> осталось"
   battle: "Граница сожмется через <yellow><bold>{0}с"
@@ -149,6 +199,9 @@ border:
   shrink-start: '<red>Граница сжимается! Скорее вернитесь в безопасную зону!'
   shrink-stop: '<green>Сжатие границы остановлено!'
   outside-damage: '<red>Вы за границей! Вы получаете {damage} урона в секунду, до безопасной зоны {distance} блоков'
+  # ---- 3.0 ----
+  shrink-soon: '<red>Граница сузится через <yellow>{time} <red>сек — уходите в безопасную зону!'
+  ghast-outside: '{0}{1}<red>: гаст за границей! <yellow>Верните его в безопасную зону'
 item:
   lobby-bed-name: '<yellow>Вернуться в лобби'
   lobby-bed-lore:
@@ -200,3 +253,365 @@ scoreboard:
     - '{team8}'
     - ''
     - '<yellow>{serverIp}'
+# ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
+rules:
+  currency:
+    emerald: 'Изумруд'
+    diamond: 'Алмаз'
+    heavy_core: 'Тяжёлое ядро'
+    wind_charge: 'Заряд ветра'
+    template_shard: 'Осколок шаблона'
+    netherite: 'Незеритовый слиток'
+  shard:
+    lore:
+      - '<gray>Объедините 3 осколка в магазине, чтобы получить <yellow>1 случайный базовый шаблон'
+      - '<dark_gray>Защита / Острота / Стрельба / Эффективность'
+  key:
+    name: '<gold>Ключ от общего ящика'
+    lore:
+      - '<gray>Щёлкните ПКМ по ящику с припасами: он заполнится как <yellow>редкий ящик'
+  template:
+    protection:
+      name: '<aqua>Шаблон защиты'
+      desc:
+        - '<gray>Для одной детали брони: даёт <white>Защиту I'
+        - '<gray>можно поднять до Защиты VII'
+      lore:
+        - '<gray>Используйте на кузнечном столе на детали брони'
+    sharpness:
+      name: '<aqua>Шаблон остроты'
+      desc:
+        - '<gray>Для меча / топора / копья: даёт <white>Остроту I'
+        - '<gray>можно поднять до Остроты VII'
+      lore:
+        - '<gray>Используйте на кузнечном столе на мече, топоре или копье'
+    archery:
+      name: '<aqua>Шаблон стрельбы'
+      desc:
+        - '<gray>Для лука: даёт <white>Бесконечность + Силу I'
+        - '<gray>Силу можно поднять до VII'
+      lore:
+        - '<gray>Используйте на кузнечном столе на луке'
+    efficiency:
+      name: '<aqua>Шаблон эффективности'
+      desc:
+        - '<gray>Для кирки: даёт <white>Эффективность I'
+        - '<gray>можно поднять до Эффективности VII'
+      lore:
+        - '<gray>Используйте на кузнечном столе на кирке'
+    maul:
+      name: '<gold>Шаблон булавы'
+      desc:
+        - '<gray>Открывает дерево улучшений булавы'
+        - '<gray>линии Остроты / Плотности / Пробивания идут одновременно'
+      lore:
+        - '<gray>Используйте на кузнечном столе на булаве'
+    wind_burst:
+      name: '<gold>Шаблон ветряного взрыва'
+      desc:
+        - '<gray>Открывает линию ветряного взрыва булавы'
+        - '<gray>только для уже открытой булавы'
+      lore:
+        - '<gray>Используйте на кузнечном столе на открытой булаве'
+    harness:
+      name: '<gold>Шаблон упряжи'
+      desc:
+        - '<gray>Привязывает и усиливает упряжь вашего гаста'
+        - '<gray>не более 2 привязок на команду'
+      lore:
+        - '<gray>Щёлкните ПКМ по гасту и улучшите упряжь в магазине'
+    crossbow:
+      name: '<aqua>Шаблон арбалета'
+      desc:
+        - '<gray>Для арбалета: даёт <white>Быструю перезарядку I'
+      lore:
+        - '<gray>Используйте на кузнечном столе на арбалете'
+  enchant:
+    protection: 'Защита'
+    sharpness: 'Острота'
+    power: 'Сила'
+    infinity: 'Бесконечность'
+    unbreaking: 'Прочность'
+    efficiency: 'Эффективность'
+    quick_charge: 'Быстрая перезарядка'
+    piercing: 'Пробивание'
+    density: 'Плотность'
+    breach: 'Пробивание брони'
+    wind_burst: 'Ветряной взрыв'
+  tier:
+    label: 'T{0} {1}'
+    t0: 'Без улучшений'
+    t1: 'Улучшение I'
+    t2: 'Улучшение II'
+    t3: 'Улучшение III'
+    t4: 'Улучшение IV'
+    t5: 'Улучшение V'
+    t6: 'Улучшение VI'
+    t7: 'Улучшение VII'
+  unique:
+    cannon:
+      charging: '<gold>Зарядка...'
+      name: '<yellow>Ядерная пушка'
+      lore:
+        - '<gray>Удерживайте ПКМ для зарядки и выпустите огненный шар'
+        - '<dark_gray>старый предмет'
+    teleport_hook:
+      marked: '<green>Точка отмечена: смотайте удочку, чтобы телепортироваться'
+      no-spot: '<red>Точка ещё не отмечена! Дождитесь, пока крюк приземлится'
+      name: '<yellow>Крюк телепортации'
+      lore:
+        - '<gray>Бросьте, чтобы отметить точку; смотайте, чтобы телепортироваться'
+        - '<dark_gray>перезарядка 15 с'
+    catapult:
+      name: '<yellow>Катапульта'
+      lore:
+        - '<gray>Щёлкните ПКМ: вас подбрасывает в направлении взгляда'
+        - '<dark_gray>перезарядка 20 с'
+    rapid_crossbow:
+      name: '<yellow>Скорострельный арбалет'
+      lore:
+        - '<gray>Перезаряжается сам после каждого выстрела'
+        - '<dark_gray>тратит стрелы из инвентаря'
+    heavy_crossbow:
+      name: '<yellow>Тяжёлый арбалет'
+      lore:
+        - '<gray>Стрелы летят прямо и наносят большой урон'
+        - '<dark_gray>медленная стрельба'
+  harness:
+    name: '<gold>Упряжь гаста'
+    tier: '<gray>Сейчас: <yellow>T{0} <dark_gray>({1})'
+    bindings: '<gray>Привязки команды <yellow>{0}<gray>/<yellow>{1}'
+    next: '<gray>Следующая: <yellow>{1}'
+    need-template: '<gray>Для первой привязки нужен 1 шаблон упряжи'
+    locked: '<red>Упряжь нельзя снять или заменить'
+    not-yours: '<red>Это не гаст вашей команды'
+    max-bindings: '<red>У вашей команды уже 2 привязки упряжи'
+    upgraded: '<green>Упряжь улучшена до T{0}: {1}'
+    effect:
+      t0: 'Не привязана'
+      t1: 'Скорость +25%'
+      t2: 'Скорость +50%'
+      t3: 'Скорость +100%'
+      t4: 'Скорость +100% и медленная регенерация'
+  forge:
+    title: '<dark_gray>Кузнечный стол'
+    info: '<yellow>Как работает ковка'
+    info-lore:
+      - '<gray>Слева положите <yellow>шаблон улучшения<gray>, в центр — <yellow>предмет'
+      - '<gray>нажмите на результат справа, чтобы улучшить'
+      - '<gray>Шаблон расходуется один раз, дальше нужны только материалы'
+      - '<red>Привязанные предметы нельзя передавать, они сохраняются после смерти'
+    slot-template: '<yellow>Слот для шаблона'
+    slot-equipment: '<yellow>Слот для снаряжения'
+    slot-material: '<yellow>Нужные материалы'
+    material-from-inventory: '<dark_gray>берутся из инвентаря'
+    result: '<gray>Результат: <yellow>T{0} <dark_gray>({1})'
+    consumes-template: '<red>Расходует 1 шаблон'
+    bound-lore:
+      - '<red>Привязано к линии улучшений: нельзя выбросить, положить в сундук или потерять при смерти'
+    click-upgrade: '<green>Нажмите, чтобы улучшить'
+    netherite-option-lore:
+      - '<gray>Необязательно: 1 незеритовый слиток дополнительно улучшит материал до незерита'
+    netherite-on: '<green>Улучшение материала: включено'
+    netherite-off: '<gray>Улучшение материала: выключено'
+    pick-line: '<yellow>Кнопками внизу улучшайте нужную линию'
+    need-wind-unlock: '<gray>Сначала нужен шаблон ветряного взрыва'
+    need-mace-unlock: '<gray>Сначала откройте булаву шаблоном булавы'
+    already-bound: '<red>Эта булава уже открыта'
+    wrong-item: '<red>Этот шаблон не подходит для этого предмета'
+    put-template: '<gray>Положите шаблон улучшения слева'
+    put-equipment: '<gray>Положите улучшаемый предмет в центр'
+    max: '<green>Уже максимальный уровень'
+    not-a-template: '<red>Сюда можно положить только шаблоны улучшения'
+    not-upgradable: '<red>Этот предмет нельзя улучшить'
+    owner: '<dark_gray>Владелец: <gray>{0}'
+    done: '<green>Выковано: T{0} {1}'
+    line:
+      maul_sharpness: 'Линия остроты'
+      maul_density: 'Линия плотности'
+      maul_breach: 'Линия пробивания брони'
+      maul_wind_burst: 'Линия ветряного взрыва'
+  shop:
+    title: '<dark_gray>Главный магазин'
+    info: '<yellow>Ваши материалы'
+    info-lore:
+      - '<gray>Валюты и материалы в матче'
+    carry: '<dark_gray>Предел переноски {0}'
+    unique-limit: '<gray>Уникальные предметы <yellow>{0}<gray>/<yellow>{1}'
+    limit: '<gray>Куплено командой <yellow>{0}<gray>/<yellow>{1}'
+    unlimited: '<gray>Куплено командой <yellow>{0}'
+    click-buy: '<green>Нажмите, чтобы купить'
+    preview-only: '<gray>Покупка откроется после начала матча'
+    team-chest: '<gold>Командный сундук'
+    team-chest-lore:
+      - '<gray>Нажмите, чтобы открыть общий сундук команды'
+    need-team: '<red>Шаблоны можно купить после распределения по командам'
+    shard-craft: '<yellow>Создать шаблон'
+    shard-craft-lore: '<gray>3 осколка (у вас {1}) дают <yellow>1 случайный базовый шаблон'
+    forge-lore:
+      - '<gray>Нажмите, чтобы открыть кузнечный стол'
+      - '<gray>улучшайте снаряжение шаблонами'
+    extras: '<gold>Дополнительно'
+    extras-lore:
+      - '<gray>Старые предметы и улучшения'
+    back: '<yellow>Назад'
+    back-lore:
+      - '<gray>Вернуться в магазин'
+    not-enough: '<red>Не хватает материалов: <yellow>{0}'
+    bought: '<green>Куплено: <yellow>{item}'
+    limit-reached: '<red>Ваша команда исчерпала лимит в {1} для {0}'
+    carry-reached: '<red>Предел переноски {0} — {1}'
+    craft-need: '<red>Нужно {0} осколков шаблона (у вас {1})'
+    craft-done: '<green>Получено: <yellow>{item}'
+    maxed: '<gray>Уже максимальный уровень'
+  extra:
+    arrow_maker:
+      name: '<yellow>Изготовитель стрел'
+      lore:
+        - '<gray>Превращает 1 бревно в 5 стрел'
+      need-log: '<red>Нужно 1 бревно'
+    shield:
+      name: '<yellow>Щит'
+      lore:
+        - '<gray>Крепкий щит, затем сплавовый щит'
+    shovel:
+      name: '<yellow>Железная лопата'
+      lore:
+        - '<gray>Шёлковое касание'
+    cannon:
+      name: '<yellow>Ядерная пушка'
+      lore:
+        - '<gray>Зарядите и выпустите огненный шар'
+    chest_enchant_special:
+      name: '<yellow>Усиление нагрудника'
+      lore:
+        - '<gray>Защита от снарядов III + Взрывоустойчивость III'
+    chest_enchant_specialized:
+      name: '<yellow>Специализация нагрудника'
+      lore:
+        - '<gray>Защита IV'
+    soul_health:
+      name: '<yellow>Здоровье гаста'
+      lore:
+        - '<gray>+20 максимального здоровья гастам команды'
+    soul_armor:
+      name: '<yellow>Броня гаста'
+      lore:
+        - '<gray>+1 уровень брони гастам команды'
+    need-ghast: '<red>Сначала откройте магазин щелчком ПКМ по своему гасту'
+    bought: '<green>Куплено: <yellow>{item}'
+    chest_enchant:
+      need-chestplate: '<red>Сначала нужен нагрудник'
+    hard_shield:
+      name: '<yellow>Крепкий щит'
+      lore:
+        - '<gray>-15% урона, ещё -30% от снарядов'
+    alloy_shield:
+      name: '<gold>Сплавовый щит'
+      lore:
+        - '<gray>-25% урона, ещё -40% от снарядов и взрывов'
+  crate:
+    key-used: '<green>Ключ использован: ящик заполнен как редкий'
+    key-wrong-block: '<red>Ключ работает только на ящиках с припасами'
+  build:
+    ghast-protected: '<red>Блоки под защитой в зоне появления гаста'
+    enemy-spawn: '<red>Нельзя ставить блоки рядом с вражеской точкой появления'
+    banned: '<red>Этот блок запрещён во время матча'
+    not-destructible: '<red>Этот блок карты нельзя разрушить'
+    grace: '<yellow>Граница сузилась: постройки за ней будут удалены через {0} с, уходите в безопасную зону'
+    cleared-outside: '<gray>За границей удалено блоков построек: {0}'
+  death:
+    killer-drops: '<green>{0} потерял: <yellow>{1}'
+  kill:
+    unique-reward: '<gold>Награда за убийство: {item}'
+    shard-reward: '<gold>Награда за убийство: 1 осколок шаблона'
+  result:
+    title: '<dark_gray>Итоги матча'
+    draw: '<gray>Ничья'
+    winner: '<gray>побеждает'
+    duration: '<gray>Длительность {0} мин {1} с'
+    team: '<gray>'
+    team-ghasts: '<gray>Живых гастов: <yellow>{0}'
+    kills: '<gray>Убийств: <yellow>{0}'
+    deaths: '<gray>Смертей: <yellow>{0}'
+    ghast-damage: '<gray>Урон гастам: <yellow>{0}'
+    templates: '<gray>Использовано шаблонов: <yellow>{0}'
+  trade:
+    blocked-drop: '<red>Предметы, привязанные к линии улучшений, нельзя выбросить'
+    blocked-chest: '<red>Предметы, привязанные к линии улучшений, нельзя класть в сундуки'
+  ghast:
+    armor-level: '<yellow>Уровень брони: <red>{0}'
+    skills-disabled: '<red>Способности гаста отключены'
+  freeze:
+    on: '<yellow>Матч заморожен администратором'
+    off: '<green>Матч возобновлён'
+  spectator:
+    join: '<yellow>Ваша команда выбыла: вы наблюдатель. Используйте <green>/gw leave <yellow>, чтобы выйти'
+  preview:
+    item-name: '<yellow>Просмотр магазина / Правила'
+    item-lore:
+      - '<gray>Щёлкните ПКМ: посмотреть магазин'
+      - '<gray>/gw rules: как играть'
+  help:
+    currencies: 'Валюты матча:'
+    page-hint: '<dark_gray>Введите <yellow>/gw rules <gray>чтобы увидеть другие страницы ({0}/4)'
+  page-1:
+    - '<gold>━━━━━━ <yellow>Правила 1/4: Цель <gold>━━━━━━'
+    - '<gray>Защитите своего гаста и уничтожьте всех гастов остальных команд'
+    - '<gray>Команда, потерявшая всех гастов, выбывает и становится наблюдателем'
+  page-2:
+    - '<gold>━━━━━━ <yellow>Правила 2/4: Ресурсы <gold>━━━━━━'
+    - '<gray>Добывайте изумруды и алмазы; тяжёлые ядра и заряды ветра — в центре'
+    - '<gray>Ящики бывают обычные / редкие / центральные; каждая команда начинает с 1 ключом'
+    - '<gray>После смерти вы теряете половину ресурсов и 1 случайную вещь'
+  page-3:
+    - '<gold>━━━━━━ <yellow>Правила 3/4: Развитие <gold>━━━━━━'
+    - '<gray>Щелчок ПКМ по гасту или печи открывает главный магазин: снаряжение, материалы и шаблоны'
+    - '<gray>Щелчок ПКМ по кузнечному столу: шаблон + предмет + материалы, одна линия на предмет'
+    - '<gray>3 осколка шаблона дают 1 случайный базовый шаблон'
+  page-4:
+    - '<gold>━━━━━━ <yellow>Правила 4/4: Граница и уникальные предметы <gold>━━━━━━'
+    - '<gray>Граница сужается 6 раз; за ней вы получаете урон, а руда больше не появляется'
+    - '<gray>Можно нести не более 1 уникального предмета: катапульта, скорострельный арбалет, крюк телепортации, тяжёлый арбалет'
+    - '<gray>После возрождения вы неуязвимы 5 секунд'
+  # Lifetime stats across all servers (/gw stats, when not in a game)
+  lifetime:
+    title: '<gold>━━━━ <yellow>Общая статистика: {0} <gold>━━━━'
+    games: '<yellow>Игры <white>{0} <gray>· <yellow>Победы <white>{1}'
+    kd: '<yellow>Убийства / Смерти <white>{0} / {1} <gray>(K/D {2})'
+    damage: '<yellow>Урон гастам <white>{0}'
+    misc: '<yellow>Ресурсы <white>{0} <gray>· <yellow>Улучшения <white>{1} <gray>· <yellow>Сбросы <white>{2} <gray>· <yellow>Поездки на гасте <white>{3}'
+    time: '<yellow>Время в игре <white>{0} мин'
+    none: '<red>У {0} пока нет статистики (сыграйте хотя бы одну партию)'
+    unavailable: '<red>Синхронизация статистики отключена или недоступна'
+  # Game replay (Rule 14-8)
+  replay:
+    player-only: '<red>Повторы воспроизводятся внутри мира арены; выполните /gw admin replay <id игры> как игрок'
+    disabled: '<red>Повторы отключены (replay.enabled=false) или папка повторов недоступна'
+    not-found: '<red>Повтор игры <yellow>{0} <red>не найден'
+    loading: '<gray>Загрузка повтора <yellow>{0} …'
+    corrupt: '<red>Повтор <yellow>{0} <red>повреждён и не может быть прочитан'
+    arena-busy: '<red>Арена <yellow>{0} <red>этого повтора не загружена, отключена или занята; дождитесь, пока она освободится'
+    list-empty: '<gray>Повторов пока нет (один сохраняется после каждой игры)'
+    list-header: '<gold>==== Доступные повторы ({0}) ===='
+    list-line: '<yellow>/gw admin replay <gray>{0}'
+    list-more: '<gray>… ещё {0} более старых повторов не показано'
+    started: '<green>Воспроизведение повтора <yellow>{0} <green>(арена: {1})'
+    controls: '<gray>Панель: ← назад 10 с · часы пауза / продолжить · сахар скорость · → вперёд 10 с · компас следовать за игроком · барьер выйти'
+    stopped: '<green>Вы вышли из повтора'
+    finished: '<yellow>Повтор дошёл до конца; нажмите часы, чтобы проиграть снова, или барьер, чтобы выйти'
+    paused: '<yellow>Повтор приостановлен'
+    resumed: '<green>Повтор продолжается'
+    speed-changed: '<yellow>Скорость повтора: x{0}'
+    nothing-to-follow: '<red>Сейчас на экране нет игрока, за которым можно следовать'
+    follow-on: '<green>Вы следите за <yellow>{0}<green>; нажмите компас ещё раз, чтобы перестать'
+    follow-off: '<gray>Слежение остановлено'
+    ended-arena-busy: '<red>Арена нужна для новой игры; повтор закрыт'
+    bar: '<yellow>Повтор <white>{0} <gray>/ {1} <dark_gray>│ <yellow>Скорость x{2} <dark_gray>│ <gray>{3}'
+    paused-word: '<red>пауза'
+    item-back: '<yellow>Назад на 10 секунд'
+    item-toggle: '<yellow>Пауза / продолжить'
+    item-speed: '<yellow>Изменить скорость <gray>(сейчас x{0})'
+    item-forward: '<yellow>Вперёд на 10 секунд'
+    item-stop: '<red>Выйти из повтора'
+    item-follow: '<yellow>Следовать за следующим игроком'

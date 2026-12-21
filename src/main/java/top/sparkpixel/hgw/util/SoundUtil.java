@@ -12,27 +12,27 @@ import org.bukkit.entity.Player;
 import java.util.Locale;
 
 /**
- * 可配置音效：所有游戏音效统一经此类播放，音效本身由 config.yml 的
- * {@code sounds.<key>} 配置，未配置的 key 使用代码内默认值（fallback）。
+ * Configurable sound effects: all game sound effects are played through this class; the sounds themselves are configured in config.yml under
+ * {@code sounds.<key>}, and unconfigured keys use the in-code default (fallback).
  * <p>
- * 配置值格式（逗号分隔）：
+ * Config value format (comma-separated):
  * <pre>
  * sounds:
- *   game-start: 'entity.player.levelup'            # 命名空间键（推荐）
- *   countdown: 'UI_BUTTON_CLICK'                   # 旧枚举常量名也可以
- *   airdrop-land: 'block.anvil.land,0.6,1.4'       # 可附加 音量,音调
+ *   game-start: 'entity.player.levelup'            # namespaced key (recommended)
+ *   countdown: 'UI_BUTTON_CLICK'                   # legacy enum constant names also work
+ *   airdrop-land: 'block.anvil.land,0.6,1.4'       # optional volume,pitch
  * </pre>
  */
 public final class SoundUtil {
 
-    /** 解析结果：音效 + 音量 + 音调 */
+    /** Parse result: sound + volume + pitch */
     private record Play(Sound sound, float volume, float pitch) {
     }
 
     private SoundUtil() {
     }
 
-    /** 解析某个音效配置（无配置/解析失败时回退到默认音效与默认音量音调） */
+    /** Resolves a sound config (falls back to the default sound and default volume/pitch if unconfigured or parsing fails) */
     private static Play resolve(String key, Sound fallback, float volume, float pitch) {
         FileConfiguration config = HappyGhastWar.config;
         if (config != null) {
@@ -48,24 +48,24 @@ public final class SoundUtil {
         return new Play(fallback, volume, pitch);
     }
 
-    /** 只取音效（给自定义播放方式的地方用） */
+    /** Gets only the sound (for places with custom playback) */
     public static Sound get(String key, Sound fallback) {
         return resolve(key, fallback, 1.0f, 1.0f).sound();
     }
 
-    /** 向玩家播放音效（在其所在位置） */
+    /** Plays a sound for a player (at their location) */
     public static void play(Player player, String key, Sound fallback, float volume, float pitch) {
         Play play = resolve(key, fallback, volume, pitch);
         player.playSound(player.getLocation(), play.sound(), play.volume(), play.pitch());
     }
 
-    /** 在指定世界的指定位置播放音效（附近所有玩家可听见） */
+    /** Plays a sound at a location in the given world (audible to all nearby players) */
     public static void playAt(World world, Location location, String key, Sound fallback, float volume, float pitch) {
         Play play = resolve(key, fallback, volume, pitch);
         world.playSound(location, play.sound(), play.volume(), play.pitch());
     }
 
-    /** 音效名 -> Sound：先按命名空间键查找，再按旧枚举常量名匹配，失败回退默认值 */
+    /** Sound name -> Sound: look up by namespaced key first, then match by legacy enum constant name, falling back to the default on failure */
     private static Sound parse(String name, Sound fallback) {
         if (name.isEmpty()) {
             return fallback;
@@ -76,9 +76,9 @@ public final class SoundUtil {
                 return byKey;
             }
         } catch (IllegalArgumentException ignored) {
-            // 非法键名字符，走枚举名匹配
+            // Invalid key characters; fall through to enum name matching
         }
-        // 兼容旧枚举常量名（如 ENTITY_PLAYER_LEVELUP）：注册表键剥掉 '.'/'_' 后小写比对
+        // Compatible with legacy enum constant names (e.g. ENTITY_PLAYER_LEVELUP): lowercase registry keys with '.'/'_' stripped for comparison
         String normalized = name.toLowerCase(Locale.ROOT).replace(".", "").replace("_", "");
         for (Sound sound : Registry.SOUNDS) {
             NamespacedKey nk = Registry.SOUNDS.getKey(sound);

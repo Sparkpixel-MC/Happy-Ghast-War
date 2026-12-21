@@ -1,32 +1,53 @@
-# 竞技场配置示例（真正生效的配置在 plugins/HappyGhastWar/arenas/<世界名>.yml）
-# 用 /gw admin create <slime世界名> <显示名> 生成，再用
-# /gw admin setwait / setcenter / setradius / setspawn / setghastspawn ... 补全点位
+# Arena configuration example (the actual configuration lives in plugins/HappyGhastWar/arenas/<world name>.yml)
+# Generate it with /gw admin create <slime world name> <display name> (requires a same-named .slime template in the slime_worlds directory), then use
+# /gw admin setwait / setcenter / setradius / setspawn / setghastspawn ... to complete the point setup
+#
+# Template notes (3.0): arena worlds are always read-only copies of the template at runtime — changes made during a game (blocks, chests, Ghasts, airdrops)
+# are never written back to the .slime template; closing a world = clear entities + do not save. Only /gw admin backup publishes the current world as a template.
+# Default values marked "Rule §18" come from the default value table in GAME_RULES.md; existing arena configs are never rewritten automatically.
 name: 'Example'
 
 worldName: 'example'
 
 game:
-  teams: 4          # 队伍数量
-  teamSize: 4       # 每队人数上限
-  timeCount: 60     # 开局倒计时（秒）
-  ghast-amount: 2   # 每队乐魂数量
-  radius: 100       # 初始毒圈半径
-  target-radius: 20 # 缩圈目标半径
-  resource-respawn: 45      # 普通资源重生时间（秒）
-  border-damage: 1.0        # 圈外每秒伤害
-  starter-kit: 'modest'     # 开局资源: none=不发 / modest=少量启动资源 / full=旧版大量资源
-  private-zone-radius: 30   # 距队出生点此距离内=私有资源区(普通恢复速度)，其余=中立区/中岛(恢复更快+广播)
-  private-zone-lock: false  # true=私有区仅本队可开采
-  center: 'example,0,64,0'  # 毒圈中心: 世界,x,y,z
+  teams: 4          # Number of teams
+  teamSize: 4       # Maximum players per team
+  timeCount: 60     # Game-start countdown (seconds)
+  ghast-amount: 1   # Ghasts per team (Rule §18)
+  ghast-health: 200 # Health of each Ghast (Rule §18)
+  radius: 200       # Initial border radius (Rule §18)
+  target-radius: 50 # Target border radius (Rule §18)
+  shrink-stages: 6  # Number of shrink stages (Rule §18)
+  start-emeralds: 8 # Emeralds each player starts with (Rule §18)
+  respawn-invulnerability-seconds: 5  # Invulnerability time after respawn (Rule §18)
+  resource-respawn: 45      # Normal resource respawn time (seconds)
+  border-damage: 1.0        # Base damage per second outside the border (increased by shrink.damage-step-per-stage after each shrink stage)
+  fall-damage: true         # true = players take fall damage, false = disable fall damage
+  pvp: true                 # true = allow players to attack each other, false = disable PVP
+  starter-kit: 'modest'     # Starting resources: none = none / modest = a small starter kit / full = legacy large loadout
+  # Rules 3.2-3 / 6.3-3: tools and gear given at game start (material name[:amount]). Uses the default table if not configured
+  starter-items:
+    - 'STONE_PICKAXE'
+    - 'STONE_SWORD'
+    - 'STONE_AXE'
+    - 'WOODEN_SHOVEL'
+    - 'SPYGLASS'
+  starter-iron-sword: false    # true = also give an iron sword at game start (disabled by default)
+  starter-iron-pickaxe: false  # true = also give an iron pickaxe at game start (disabled by default)
+  starter-catapult: false      # true = give a Catapult at game start (Rule 11.1 requires unique items to be acquired; disabled by default)
+  private-zone-radius: 30   # Within this distance of a team's spawn = private resource zone (normal respawn rate); elsewhere = neutral zone/center island (faster respawn + broadcast)
+  private-zone-lock: false  # true = private zones can be mined only by their own team
+  center: 'example,0,64,0'  # Border center: world,x,y,z
 
 bossbar:
-  develop: 180    # 开发期（秒）
-  battle: 240     # 战斗期（秒）
-  reduce: 600     # 缩圈期（秒）
-  ultimate: 300   # 终局期（秒）
+  develop: 180    # Development phase (seconds)
+  battle: 240     # Battle phase (seconds)
+  reduce: 720     # Shrink phase (seconds; Rule §18 total shrink duration is 12 minutes)
+  ultimate: 300   # Final phase (seconds; all Ghasts start taking damage after shrinking ends)
 
-chests: []        # 战利品箱: ['世界,x,y,z', ...]
-neutralZones: []  # 中立资源据点: ['世界,x,y,z,iron', ...]
+chests: []        # Supply crates: ['world,x,y,z[,tier]', ...]; tier is normal / rare / center, omitted = normal
+                  # Register with /gw admin addchest [normal|rare|center]
+neutralZones: []  # Neutral resource strongholds: ['world,x,y,z,iron', ...]
 
 team:
   RED: 'example,10,64,10'

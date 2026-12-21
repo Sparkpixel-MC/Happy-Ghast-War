@@ -1,6 +1,8 @@
 package top.sparkpixel.hgw.util;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.title.Title;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.command.CommandSender;
@@ -8,21 +10,21 @@ import org.bukkit.command.CommandSender;
 import java.util.Map;
 
 /**
- * MiniMessage 统一文本门面。
+ * Unified MiniMessage text facade.
  * <p>
- * 语言包与代码内文本一律使用 MiniMessage 标签（如 {@code <green>你好}），
- * 旧版 {@code &x} / {@code §x} 色码会在反序列化前自动转换为对应标签，
- * 因此旧语言包无需强制更新也能正常显示。
+ * Language packs and in-code text all use MiniMessage tags (e.g. {@code <green>Hello}),
+ * and legacy {@code &x} / {@code §x} color codes are automatically converted to the corresponding tags before deserialization,
+ * so old language packs display correctly without being forcibly updated.
  * <p>
- * 仅在与只接受 legacy '§' 字符串的旧 API（Bukkit 记分板、TAB、sendTitle 等）
- * 交互时才经 {@link #legacy(String)} 转换。
+ * Conversion via {@link #legacy(String)} is only performed when interacting with legacy APIs that only accept legacy '§' strings
+ * (Bukkit scoreboard, TAB, sendTitle, etc.).
  */
 public final class Text {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
 
-    /** 旧版色码 -> MiniMessage 标签（仅小写，与 Bukkit translateAlternateColorCodes 行为一致） */
+    /** Legacy color code -> MiniMessage tag (lowercase only, matching Bukkit translateAlternateColorCodes behavior) */
     private static final Map<Character, String> LEGACY_TAGS = Map.ofEntries(
             Map.entry('0', "<black>"),
             Map.entry('1', "<dark_blue>"),
@@ -52,8 +54,8 @@ public final class Text {
     }
 
     /**
-     * 反序列化 MiniMessage 文本为组件。
-     * 旧版 {@code &x} / {@code §x} 色码自动转换为标签；空串/null 返回空组件。
+     * Deserializes MiniMessage text into a component.
+     * Legacy {@code &x} / {@code §x} color codes are automatically converted to tags; empty string/null returns an empty component.
      */
     public static Component mm(String raw) {
         if (raw == null || raw.isEmpty()) {
@@ -63,14 +65,14 @@ public final class Text {
     }
 
     /**
-     * 反序列化后转为 legacy '§' 字符串。
-     * 仅供记分板/TAB/sendTitle 等旧 API 使用，新代码不要用它的结果再 sendMessage。
+     * Deserializes and converts to a legacy '§' string.
+     * For legacy APIs such as scoreboard/TAB/sendTitle only; new code should not pass its result to sendMessage.
      */
     public static String legacy(String raw) {
         return LEGACY.serialize(mm(raw));
     }
 
-    /** 以 MiniMessage 组件向玩家/控制台发送消息（自动兼容旧色码） */
+    /** Sends a message to a player/console as a MiniMessage component (automatically compatible with legacy color codes) */
     public static void send(CommandSender sender, String raw) {
         if (sender == null || raw == null || raw.isEmpty()) {
             return;
@@ -78,7 +80,24 @@ public final class Text {
         sender.sendMessage(mm(raw));
     }
 
-    /** 把字符串中的旧版 {@code &x} / {@code §x} 色码替换为 MiniMessage 标签 */
+    /** Displays a title / subtitle (MiniMessage text; replaces the deprecated Player#sendTitle(String,String)) */
+    public static void title(org.bukkit.entity.Player player, String title, String subtitle) {
+        player.showTitle(Title.title(mm(title), mm(subtitle)));
+    }
+
+    /** Converts a component to plain text (used for comparing display names; replaces the deprecated ItemMeta#getDisplayName()) */
+    public static String plain(Component component) {
+        return PlainTextComponentSerializer.plainText().serialize(component == null ? Component.empty() : component);
+    }
+
+    /** Sends an already-built component directly (used for text with placeholder substitution) */
+    public static void send(CommandSender sender, Component component) {
+        if (sender != null && component != null) {
+            sender.sendMessage(component);
+        }
+    }
+
+    /** Replaces legacy {@code &x} / {@code §x} color codes in the string with MiniMessage tags */
     public static String legacyToTag(String raw) {
         if (raw == null || raw.isEmpty()) {
             return raw;

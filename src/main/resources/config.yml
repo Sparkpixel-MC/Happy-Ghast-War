@@ -1,24 +1,31 @@
-#服务器IP，会显示在计分板上
+# Server IP, displayed on the scoreboard
 serverIp: 'ngup.eu.org'
-#服务器默认语言选择
+# Default server language
 language: 'zh_cn.yml'
-#SlimeWorld 世界文件目录（.slime 文件所在目录）
-#相对路径基于服务器根目录；默认 slime_worlds（SlimeWorldManager 的默认目录）
+# SlimeWorld world file directory (where .slime files are stored)
+# Relative paths are resolved against the server root; defaults to slime_worlds (SlimeWorldManager's default directory)
 slime-worlds-folder: 'slime_worlds'
-#跨服选项
+# Cross-server options
 bungee:
-  #是否开启Bungee模式
+  # Whether to enable Bungee mode
   enable: false
-  #是否允许玩家在子服选择游戏
+  # Whether to allow players to choose games on the sub-server
   can-select-game: false
-  #服务器名称，用于区分服务器
-  #确保在Bungee端的服务器名称与其相同
+  # Server name, used to distinguish servers
+  # Make sure the server name on the Bungee side matches this
   serverName: 'gw1'
-  #大厅服务器名称
+  # Lobby server name
   lobby: 'hub'
-  #服务器地址和端口。注意：不是服务器地址，是HappyGhastWar-Proxy插件的地址
+  # Server address and port. Note: this is not the Minecraft server address, but the address of the HappyGhastWar-Proxy plugin
   host: '127.0.0.1'
   port: 25599
+  # How many seconds to wait between background reconnect attempts after disconnecting (0 or negative values are treated as 1 second)
+  reconnect-delay-seconds: 10
+  # Connection timeout (milliseconds)
+  connect-timeout-millis: 10000
+  # Read timeout (seconds). 0 = no read timeout; rely on TCP keepalive to detect connection status.
+  # If the proxy does not respond to pings, a read timeout would drop the connection, so it is disabled by default — the proxy protocol requires user confirmation
+  read-timeout-seconds: 0
 
 entity-white-list:
   - 'HAPPY_GHAST'
@@ -34,48 +41,317 @@ entity-white-list:
   - 'TNT'
   - 'TNT_MINECART'
 
-#游戏音效配置：每个音效均可自定义。
-#值格式：'音效名' 或 '音效名,音量,音调'（音量/音调可省略，默认 1.0）
-#音效名支持 Minecraft 命名空间键（推荐，如 entity.player.levelup）
-#或旧版枚举常量名（如 ENTITY_PLAYER_LEVELUP）。
-#删除某一行或整段不配置时，使用代码内默认音效（下列注释中列出）。
+# Game sound configuration: every sound can be customized.
+# Value format: 'sound_name' or 'sound_name,volume,pitch' (volume/pitch are optional and default to 1.0)
+# Sound names support Minecraft namespaced keys (recommended, e.g. entity.player.levelup)
+# or legacy enum constant names (e.g. ENTITY_PLAYER_LEVELUP).
+# If a line is deleted or the whole section is omitted, the built-in default sound is used (listed in the comments below).
 sounds:
-  #开局音效（默认 entity.player.levelup）+ 开局按钮音（默认 ui.button.click）
+  # Game start sound (default entity.player.levelup) + start button click sound (default ui.button.click)
   game-start: 'entity.player.levelup'
   game-start-click: 'ui.button.click'
-  #开局倒计时最后5秒（默认 ui.button.click）
+  # Last 5 seconds of the start countdown (default ui.button.click)
   countdown: 'ui.button.click'
-  #缩圈开始（默认 entity.wither.spawn）/缩圈结束（默认 entity.player.levelup）
+  # Shrink start (default entity.wither.spawn) / shrink end (default entity.player.levelup)
   shrink-start: 'entity.wither.spawn'
   shrink-stop: 'entity.player.levelup'
-  #玩家在圈外受伤警告（默认 entity.generic.hurt）
+  # Warning when a player takes damage outside the border (default entity.generic.hurt)
   border-damage: 'entity.generic.hurt'
-  #加入场地成功（默认 entity.player.levelup）/界面点击（默认 ui.button.click）
+  # Successfully joined arena (default entity.player.levelup) / GUI click (default ui.button.click)
   arena-join: 'entity.player.levelup'
   gui-click: 'ui.button.click'
-  #击杀玩家（默认 entity.player.attack.crit）
+  # Player kill (default entity.player.attack.crit)
   player-kill: 'entity.player.attack.crit'
-  #空投：警告（默认 entity.elder_guardian.curse）、落地（默认 block.anvil.land,0.6,1.4）、
-  #落地杂音（默认 entity.item.pickup）、开启空投箱（默认 entity.item.pickup）
+  # Airdrop: warning (default entity.elder_guardian.curse), landing (default block.anvil.land,0.6,1.4),
+  # landing thud (default entity.item.pickup), opening the airdrop chest (default entity.item.pickup)
   airdrop-warning: 'entity.elder_guardian.curse'
   airdrop-land: 'block.anvil.land,0.6,1.4'
   airdrop-land-pop: 'entity.item.pickup'
   airdrop-open: 'entity.item.pickup'
-  #组队：队聊提示（默认 block.note_block.bell）、邀请等通知（默认 entity.experience_orb.pickup）
+  # Party: party chat notification (default block.note_block.bell), invite and other notifications (default entity.experience_orb.pickup)
   party-chat: 'block.note_block.bell'
   party-notify: 'entity.experience_orb.pickup'
-  #道具：风袋跳跃（默认 entity.blaze_shoot）、火球蓄力（默认 block.fire.extinguish）、
-  #火球发射（默认 entity.blaze_shoot）、速射弩装填（默认 item.crossbow.loading_end）
+  # Items: wind charge jump (default entity.blaze_shoot), fireball charging (default block.fire.extinguish),
+  # fireball launch (default entity.blaze_shoot), rapid crossbow loading (default item.crossbow.loading_end)
   prop-jump: 'entity.blaze_shoot'
   prop-fireball-charge: 'block.fire.extinguish'
   prop-fireball: 'entity.blaze_shoot'
   crossbow-load: 'item.crossbow.loading_end'
-  #合金炉熔炼完成（默认 block.blastfurnace.fire_crackle）
+  # Alloy furnace smelting complete (default block.blastfurnace.fire_crackle)
   alloy-done: 'block.blastfurnace.fire_crackle'
-  #升级界面点击（默认 block.note_block.pling）
+  # Upgrade GUI click (default block.note_block.pling)
   upgrade-click: 'block.note_block.pling'
-  #乐魂护甲升级（默认 entity.player.levelup）/终极护甲触发（默认 entity.ender_dragon.growl）
+  # Ghast armor upgrade (default entity.player.levelup) / ultimate armor trigger (default entity.ender_dragon.growl)
   armor-upgrade: 'entity.player.levelup'
   armor-ultimate: 'entity.ender_dragon.growl'
-  #乐魂技能：火球爆发（默认 entity.firework_rocket.blast）
+  # Ghast skill: fireball burst (default entity.firework_rocket.blast)
   skill-fireball: 'entity.firework_rocket.blast'
+
+#==================== Added in 3.0 ====================
+# Ghast skills (Rule 10.2 specifies that the harness only enhances mobility; Fireball Burst / Explosion Impact are legacy gameplay outside the rules, and the old behavior is kept by default)
+# Whether to disable attack skills requires user confirmation; see /hgw selftest rules for more detailed assertions
+ghast:
+  skills:
+    enabled: true        # false = riding a Ghast no longer triggers any skills
+    attack-skills: true  # false = keep only the speed boost and shield; do not release Fireball Burst / Explosion Impact
+
+# Join: minimum number of players required to start a game's countdown (rule: at least 4 players)
+join:
+  min-players: 4
+  # Behavior when /gw join is executed during an ongoing game and points to a game already in progress (legacy mode):
+  #  DENY = reject the join, reporting that this arena is already in progress (default; players must join another arena that has not started or return to the lobby) /
+  #  WAIT = teleport to the wait point and wait for the next game (legacy behavior) / SPECTATE = watch in spectator mode
+  midgame: 'DENY'
+
+# Standalone waiting worlds (rule: waiting_room_01/02/03, 24 players each; fill partially occupied rooms first, and only open a new room when all are full)
+# When enabled=false, the legacy mode is used: wait points are inside each arena world (wait point), and the waiting-world settings have no effect
+# Note: the runtime behavior of waiting worlds has not been verified on a live server, so they are disabled by default; enable only after confirmation — requires user confirmation
+waiting:
+  enabled: false
+  # Capacity of each waiting room
+  capacity: 24
+  # Number of players required before the game-start countdown begins
+  min-players: 4
+  # Maximum number of rooms open at the same time (beyond this, /hgw join returns "server full")
+  max-rooms: 3
+  # Room world names. If left empty, predefined-rooms names are generated using room-prefix + a two-digit index
+  rooms: []
+  room-prefix: 'waiting_room_'
+  predefined-rooms: 3
+  # All waiting rooms are instances of the same map: if a room has no same-named .slime template, it is created as an in-memory clone of this template
+  # (not saved to disk, discarded on close). Import the waiting map as slime_worlds/waiting_room.slime, or change this to your template name; empty = each room must have a same-named template
+  clone-source: 'waiting_room'
+  # Spawn point for players entering the waiting world, format "x,y,z[,yaw[,pitch]]"; empty = world spawn
+  spawn: ''
+  countdown-seconds: 30
+  # Short countdown after the room becomes full
+  full-countdown-seconds: 5
+  # How long after a room becomes empty before the world is unloaded (seconds; unloading = clear entities + do not save)
+  unload-delay-seconds: 20
+  # Whether players are automatically assigned to a waiting world when they join this server (if the proxy sends a join command, the command takes precedence)
+  auto-join: true
+
+# Border shrinking (Rule §4: 6 stages / 12 minutes total; total duration, radius and stage count come from the arena config game.timeCount / game.radius / game.target-radius / game.shrink-stages)
+shrink:
+  # How many seconds before each shrink to announce "the border will start shrinking in N seconds"
+  announce-seconds: 30
+  # Interval for applying out-of-border damage (ticks; 40 = once every 2 seconds)
+  damage-interval-ticks: 40
+  # Damage increase per stage over the previous stage (base damage comes from the arena config game.border-damage)
+  damage-step-per-stage: 0.5
+  # Fraction of each stage spent "waiting" (the remaining time is the shrinking time)
+  wait-fraction: 0.5
+  # Out-of-border damage multiplier for Ghasts outside the border (Rule 4.3: "should take extra damage or receive a forced-relocation prompt"; 0 = same as players, no extra damage)
+  ghast-outside-damage-multiplier: 2.0
+
+# HUD (rendered per player, changes with game state, removed when the game ends)
+# All four element types are displayed at the top of the screen using two vertically stacked BossBars:
+#  The first shows, in priority order: victory/draw text > border rise countdown > global timer; the second shows the team name, living Ghast count and living teammates
+hud:
+  enabled: true
+  # BUKKIT = built-in (BossBar at the top of the screen, default) / NAMEPLATES = use only Custom Nameplates nameplates /
+  # AUTO = use nameplates if Custom Nameplates is installed, otherwise use the built-in display. Nameplates are not at the top of the screen, so they are not used by default
+  backend: 'BUKKIT'
+  bossbar:
+    enabled: true
+    color: 'YELLOW'
+    style: 'SOLID'
+    # The second line (team and Ghast status) gets its own BossBar displayed below the first line; false = do not show the team status line
+    team-line: true
+    team-color: 'GREEN'
+  # Action bar at the bottom of the screen (disabled by default: per server requirements, all information is shown at the top of the screen)
+  actionbar:
+    enabled: false
+  nameplates:
+    # Placeholder refresh interval (milliseconds). Placeholders: %hgw_timer% %hgw_border% %hgw_team% %hgw_result% %hgw_active%
+    # The placeholder ID syntax and actual rendering under 1.21.11 have not been verified on a live server — requires user confirmation
+    refresh-ms: 500
+    #MINIMESSAGE / LEGACY / PLAIN
+    text-format: 'MINIMESSAGE'
+  # Text templates. Available placeholders:
+  #  {time} global timer in 06:17 format   {border_time} seconds until the next border rise (e.g. 0:21)
+  #  {end_time} result time (e.g. 6:17)   {team} team display name   {team_color} team color
+    #  {ghast_alive} {ghast_total} living/total Ghasts   {team_players} living team members
+  #  {winner} winning team display name   {winner_color} winning team color   {arena} arena name
+  lines:
+    timer: '<yellow>■ 对局时间 <white>{time}'
+    border: '<red>■ 边界将在 <yellow>{border_time} <red>后上升 <gray>请尽快回到安全区'
+    result: '<green>■ {winner_color}{winner}队乐魂存活获胜 <dark_gray>│ <gray>对局时长 <white>{end_time}'
+    draw: '<gray>■ 对局结束 <white>{end_time} <dark_gray>│ <gray>没有队伍存活到最后，本局平局'
+    team: '{team_color}■ {team}队 <gray>乐魂 <green>✔{ghast_alive}<gray>/{ghast_total} <dark_gray>│ <gray>存活队友 <white>{team_players}'
+
+# Game statistics: one record per game (game ID, server, map, start/end times, winner, each player's team/kills/deaths/Ghast damage, etc.)
+# Always written to plugins/HappyGhastWar/stats/games-yyyy-MM.jsonl (asynchronously, with retries); optionally also written to a database below
+stats:
+  jdbc:
+    enabled: false
+    # JDBC connection string (PostgreSQL in this example). The driver is provided by the server: put the JDBC driver jar in the server root directory (Paper loads it automatically); it does not need to be in plugins
+    url: 'jdbc:postgresql://127.0.0.1:5432/hgw'
+    user: ''
+    # Write the password only in this file; do not commit it to version control or paste it into chat/logs
+    password: ''
+    # Driver class name; leave empty = use the driver auto-discovered by the server
+    driver: ''
+    table: 'hgw_game_results'
+    # See docs/sql/create_stats_table.sql for the table schema; when auto-create-table=true the plugin attempts to create the table automatically
+    auto-create-table: true
+    # Retry count and backoff (milliseconds) for database write failures; if retries still fail, the record is written to stats/pending-jdbc.jsonl and replayed on the next startup
+    max-attempts: 6
+    base-backoff-millis: 1000
+    max-backoff-millis: 300000
+  # Cross-server stats sync (Redis). Redis stores each player's cumulative stats across all game servers: when a player runs /gw stats on any server (while not in a game)
+  # they see the network-wide total; at the end of each game the whole-game record is also published to the channel for other plugins such as the lobby to subscribe to.
+  # The plugin includes a built-in Redis protocol implementation, so no additional driver is required. Sync failures do not affect database writes; failed records are synced on the next startup
+  redis:
+    enabled: false
+    host: '127.0.0.1'
+    port: 6379
+    # Write the password only in this file; do not commit it to version control or paste it into chat/logs; for Redis 6+ ACL users, write 'username password'
+    password: ''
+    database: 0
+    key-prefix: 'hgw:stats:'
+    channel: 'hgw:stats:results'
+
+# Game replay (Rule 14-8: admins can replay matches). At the end of each game a recording is saved to plugins/HappyGhastWar/replays/<game ID>.hgwreplay,
+# use /gw admin replay to view the list, and /gw admin replay <game ID> to watch a replay in an idle arena
+replay:
+  enabled: true
+  # How many game ticks between position and orientation samples (2 = 10 times per second; smaller is smoother but produces larger files)
+  sample-interval-ticks: 2
+  # Number of days to keep replay files; older files are deleted on startup
+  keep-days: 30
+
+# Gameplay behavior
+game:
+  # Seconds after a player dies before automatic respawn (Rule 13.2: 3 seconds; 0 = immediately)
+  respawn-delay-seconds: 3
+  # Broadcast scope for Ghast death messages (Rule 13.3 "Ghast death is broadcast server-wide"): SERVER = whole server / ARENA = only players in this game
+  ghast-death-broadcast: 'SERVER'
+
+# Startup self-test: runs in the background 3 seconds after startup and writes to the log (does not depend on any player or chat command). Accepted values: world / "schedule --simulate" / "stats --dry-run"
+# (hud requires specifying an online player and cannot be configured here; run it manually at runtime with /hgw selftest)
+startup:
+  selftest: []
+#  selftest:
+#    - 'world'
+#    - 'schedule --simulate'
+#    - 'stats --dry-run'
+
+#==================== Rules system (GAME_RULES §6–§13) ====================
+# Prices are written in rule format: amount + currency code. E=Emerald D=Diamond HC=Heavy Core WC=Wind Charge NA=Netherite Ingot; combine multiple prices with +, e.g. 14E+2D
+economy:
+  # Whether armor T4→T5 and sword material upgrades use Netherite (Rules 9.1/9.2). When false, 1NA is replaced by 2HC+2D
+  netherite: true
+  # Secondary enchantment for the Archery Template: INFINITY (Infinity, rule default) or UNBREAKING (Unbreaking III, the nerf option in Rule 9.3)
+  bow-secondary: 'INFINITY'
+  # Maximum tier for the Efficiency Template (7 = Efficiency VII; Rule 9.4 allows lowering it to 5)
+  efficiency-max-tier: 7
+  # Public supplies each team starts with (Rule 6.3): KEY = 1 Public Crate Key / SHARD = 1 random basic Template Shard / NONE = none
+  team-starter: 'KEY'
+  # Probability of receiving 1 Template Shard as a kill reward (Rule 6.1 "Template Shards: kill rewards" gives no value; 0 = disabled)
+  kill-shard-chance: 0.15
+  # Death drops (Rule 13.1)
+  death-drops:
+    # Fraction of resources dropped (rounded down)
+    resource-rate: 0.5
+    # Fraction of Template Shards dropped
+    shard-rate: 0.5
+    # Number of random normal equipment pieces dropped
+    normal-equipment: 1
+  # Per-player carry limits (Rule 7.2 "cannot be hoarded indefinitely at spawn"). Omitted or 0 = no limit
+  carry-limits: {}
+#  carry-limits:
+#    emerald: 64
+#    diamond: 32
+#    heavy_core: 16
+
+# Core shop (Rule 7.1)
+shop:
+  # Whether to sell the "Crossbow Template" (optional design in Rule 9.6, disabled by default)
+  crossbow-template: false
+  # Whether to enable legacy extra items outside the rules (shield, iron shovel, arrow maker, core cannon, chestplate enchantments, Ghast upgrades, snow block storage)
+  legacy-extras: false
+  # Override prices by item id (omitted items use the rule defaults). Item ids:
+  #  iron_sword iron_axe iron_spear bow crossbow iron_pickaxe iron_helmet iron_chestplate iron_leggings iron_boots mace
+  #  diamond heavy_core wind_charge netherite_ingot template_shard
+  #  teleport_hook catapult rapid_crossbow heavy_crossbow (the rules give no prices for unique items; defaults are 6E / 5E / 6E / 7E+1D)
+  prices: {}
+  # Template prices (/gw admin settemplateprice writes here). Keys: protection sharpness archery efficiency maul wind_burst harness crossbow
+  template-prices: {}
+  # Purchase limit per template type per team (Rule 8.5: 4 / 4 / 3 / 3 / 2 / 2 / 2). 0 = unlimited; omitted entries use the rule defaults
+  template-limits: {}
+  # Prices for extra items (effective when shop.legacy-extras=true)
+  extra-prices: {}
+
+# Supply crates (Rule 7.2). Register crates with /gw admin addchest [normal|rare|center]
+crates:
+  # Refill interval (seconds); 0 = fill only once at game start
+  refresh-seconds: 90
+  # Default tier used when addchest is called without a tier: NORMAL / RARE / CENTER
+  default-tier: 'NORMAL'
+  # Probability that a center crate additionally drops one unique item (Rule 11.1 "rare drops from center supply crates")
+  center-unique-chance: 0.10
+
+# Unique items (Rule 11). Each item can be disabled individually; cooldown 0 means no cooldown
+unique-items:
+  enabled: true
+  # Maximum number of unique items a player can carry at once
+  carry-limit: 1
+  # Probability of receiving a unique item as a kill reward (Rule 11.1; the rules give no value)
+  kill-reward-chance: 0.05
+  items:
+    # Catapult: right-click to launch yourself
+    catapult:
+      enabled: true
+      cooldown-seconds: 20
+    # Rapid-fire Crossbow: automatic reload
+    rapid_crossbow:
+      enabled: true
+      cooldown-seconds: 0
+    # Teleportation Hook: cast the hook to record the landing point, reel in to teleport
+    teleport_hook:
+      enabled: true
+      cooldown-seconds: 15
+    # Heavy Crossbow: no drop, high damage, slow fire rate
+    heavy_crossbow:
+      enabled: true
+      cooldown-seconds: 4
+    # Legacy Core Cannon (outside the rules, disabled by default; purchasable only when shop.legacy-extras=true)
+    cannon:
+      enabled: false
+      cooldown-seconds: 8
+
+# Resource blocks (Rule 6.2). A default table is built in; override or add entries here in the format "block: drop[:amount[:respawn-seconds]]"; an empty string removes an entry
+# Heavy Core and Wind Charge have no vanilla ore blocks, so ANCIENT_DEBRIS and AMETHYST_BLOCK are used as their nodes by default
+resources:
+  overrides: {}
+#  overrides:
+#    GILDED_BLACKSTONE: 'HEAVY_CORE:1:90'
+#    COAL_ORE: ''
+  # If a resource node's respawn point is outside the border when it is due to respawn: false = do not respawn (Rules 4.2/3.4), true = respawn as usual
+  respawn-outside-circle: false
+
+# Building and breaking (Rule 12)
+build:
+  # Ghast spawn protection radius: blocks cannot be placed or broken within this radius
+  ghast-spawn-protection-radius: 3
+  # Spawn anti-blocking radius: other teams cannot place blocks within this radius
+  spawn-guard-radius: 5
+  # Whether to clear player-built structures outside the border after a shrink stage completes (Rule 12)
+  clear-outside-after-shrink: true
+  # Grace period before clearing (seconds)
+  outside-grace-seconds: 30
+  # Lag-inducing blocks banned from placement (Rule 12). Leave as [] to use the built-in defaults (redstone, pistons, hoppers, dispensers, TNT, command blocks, etc.)
+  banned-blocks: []
+  # Whitelist of breakable map blocks (Rule 12). Leave as [] to use the built-in defaults (common building blocks such as wool, planks, glass and fences)
+  destructible-whitelist: []
+  # Maximum non-player entities per chunk (0 = unlimited)
+  max-entities-per-chunk: 40
+
+# Maximum party size (Rule 5.3)
+party:
+  max-size: 8
+
+# Interval for alloy furnace line-of-sight checks (ticks). Larger values save more performance but update progress feedback less often
+alloy:
+  check-interval-ticks: 10

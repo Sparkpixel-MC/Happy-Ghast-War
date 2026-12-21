@@ -1,144 +1,172 @@
 # Happy Ghast War
 
-一个基于 Paper 1.21.10 的乐魂战小游戏，使用 Advanced Slime Paper API 管理游戏世界，支持单服多竞技场并发与 TAB 计分板。
+A Paper 1.21.11 mini-game plugin built around the "Happy Ghast War" rules: protect your team's ghast, gather resources, upgrade your gear, and be the last team standing as the border keeps shrinking.
+It uses **AdvancedSlimePaper (ASP)** for world management and supports multiple concurrent arenas on one server, optional dedicated waiting worlds, and TAB scoreboard integration.
 
-## ✨ 特性
+> The rules in [GAME_RULES.md](GAME_RULES.md) are the single source of truth. Version `3.0.0` includes a lifecycle refactor and the gameplay systems implemented from the rule document:
+> the code has been compiled and unit-tested locally (development aid only), but **no runtime behavior has been verified on a real server yet**.
+> Do not use it on a production server until it has passed in-game verification.
+> Before going live, run every check in [docs/05-verification.md](docs/05-verification.md) and paste the real output back.
+> Items that still need your confirmation are listed in the "Items needing confirmation" section of [docs/SUMMARY.md](docs/SUMMARY.md).
 
-- 🎮 多人在线竞技
-- 🐸 Ghast 战斗玩法
-- 👥 队伍系统
-- 🎁 随机战利品箱
-- 🏆 排名和积分
-- 🗺️ 动态场地缩小
-- 💪 角色升级系统
+## ✨ Features
 
-## 🚀 快速开始
+- 🐸 Ghast protection gameplay: each team has one ghast; losing all ghasts eliminates the team
+- 🗺️ Border shrinks in 6 stages (12 minutes by default, 200 → 50 blocks); out-of-bounds damage increases each stage, with a warning broadcast before each shrink
+- 🧱 Read-only template world lifecycle: in-game changes are never written back to the `.slime` template, and all entities created by the game are swept when a world closes
+- 🛒 Core shop: gear, materials, upgrade templates, and unique items (rule §7 price table; prices and per-team purchase limits are configurable by admins)
+- 🔨 Forge: apply upgrade templates to gear and enhance it tier by tier (separate routes for armor / melee / bow / crossbow / pickaxe / mace, rules §8–§9)
+- 🐎 Ghast harness: at most 2 per team, boosts movement speed, and higher tiers regenerate health (rule §10)
+- 📦 Three crate tiers (normal / rare / center) plus a per-team shared key; 3 template shards craft a random basic template (rules §7.2–§7.3)
+- 🪂 Unique items: catapult, rapid crossbow, teleport hook, heavy crossbow; each player can carry at most 1 at a time (rule §11)
+- 💀 Rule-based death drops: half of resources and shards drop, bound gear is kept, and unique items drop (rule §13)
+- 👥 Party system (a party joins the same waiting room together and is never split)
+- 🏆 One match statistics record per game (always written to JSONL, optional JDBC)
+- 🖥️ HUD: global timer, next border shrink countdown, team name/survival state, and victory text (built-in BossBar + action bar, or Custom Nameplates)
+- 🎬 Match replay: every match is recorded automatically; admins can replay it in an idle arena (custom compact file format)
+- 📊 Match statistics: each match is written to PostgreSQL, and players' lifetime totals are synced across game servers through Redis
+- 🩺 In-plugin self-checks: `/hgw doctor`, `/hgw selftest …`, runnable from the console and logged
 
-### 1. 构建插件
+## 🚀 Quick Start
+
+### 1. Build
+
+JDK 21 is required. Use the Gradle Wrapper bundled in the repository (no separate Gradle / Maven installation needed):
 
 ```bash
-mvn clean package
+./gradlew build          # Windows: gradlew.bat build
 ```
 
-### 2. 准备服务器
+Output: `build/libs/HappyGhastWar-<version>.jar`; unit test report: `build/reports/tests/test/index.html`.
 
-- Paper 1.21.10
-- Advanced Slime Paper
-- SlimeWorldManager
-- TAB（可选，安装后计分板由 TAB 渲染）
+### 2. Prepare the Server
 
-### 3. 配置 Arena
+- Paper **1.21.11** (using the AdvancedSlimePaper server jar is recommended; it is a Paper fork)
+- AdvancedSlimePaper API (provided by the server; the plugin disables itself if it is missing)
+- TAB (optional), Custom Nameplates (optional, for the Nameplates HUD backend)
+- PostgreSQL JDBC driver (only when `stats.jdbc.enabled=true`): place the driver jar in the server root directory
+- Redis (only when `stats.redis.enabled=true`; used to sync lifetime player stats across game servers; the plugin implements the Redis protocol itself, so no extra driver is needed)
 
-将 `.slime` 文件和 YAML 配置放入 `arenas/` 目录。
+### 3. Prepare the Map Template
 
-每个场地的 `arenas/<世界名>.yml` 支持以下玩法开关（新建场地自动写入默认值，旧场地缺省时同样生效）：
+Arena worlds come from Slime templates. The template directory defaults to `<server root>/slime_worlds/` (`config.yml` → `slime-worlds-folder`).
 
-| 配置项 | 默认 | 说明 |
+1. Import the map as `slime_worlds/<world-name>.slime` using AdvancedSlimePaper's built-in commands;
+2. Run `/gw admin create <world-name> <display-name>` to register the arena (this opens the world asynchronously);
+3. Complete the locations with `/gw admin setwait / setcenter / setradius / setspawn <team> / setghastspawn <team>`;
+4. After building, register crates with `/gw admin addchest [normal|rare|center]` (look at the chest), then run `/gw admin enable`.
+
+> **About polluted templates**: older versions saved live worlds back into the template, so existing `.slime` files may still contain leftover ghasts, furnaces, airdrop chests, or even blocks.
+> The new version sweeps leftover **entities** when loading a world, but **blocks and container contents** cannot be restored automatically—please re-import a clean map. See [docs/01-audit.md](docs/01-audit.md) for details.
+
+### 4. Two Waiting Modes
+
+| Mode | Config | Description |
 |---|---|---|
-| `game.fall-damage` | `true` | 玩家是否有摔落伤害 |
-| `game.pvp` | `true` | 是否允许玩家互攻（写入世界 PVP 属性，slime 文件里 pvp=false 也会被覆盖） |
-| `game.resource-respawn` | `45` | 资源点恢复时间（秒），中立区减半 |
-| `game.private-zone-radius` | `30` | 距队出生点该距离内的矿为该队私有资源区，0=全部按中立区 |
+| legacy (default) | `waiting.enabled: false` | Wait points are inside each arena world; keeps the old behavior |
+| Waiting worlds | `waiting.enabled: true` | Players first enter dedicated `waiting_room_01/02/03` rooms (24 players each); existing rooms are filled first, and a new room opens only when all are full |
 
-全部矿物（煤/铁/铜/金/红石/青金石/钻石/绿宝石/石英，含深板岩与下界变体）、粗金属块和原木均为自动注册的资源点：挖取后掉落对应资源，方块在 `resource-respawn` 秒后自动恢复原状。
+All waiting rooms are instances of the same map: import the waiting map as `slime_worlds/waiting_room.slime` (or set your template name in `waiting.clone-source`).
+This mode has not yet been verified on a real server, so it is disabled by default; set `waiting.enabled` to `true` after verifying it on a test server.
 
-游戏音效均可在 `config.yml` 的 `sounds:` 段自定义（支持命名空间键或旧枚举名，可附加 `,音量,音调`），未配置时使用内置默认值。
+## 🛠️ Commands
 
-详细说明请查看 [BUILD_GUIDE.md](BUILD_GUIDE.md) 和 [MIGRATION_TO_SLIMEWORLD.md](MIGRATION_TO_SLIMEWORLD.md)。
+Main command `/hgw` (aliases `/gw`, `/ghastwar`).
 
-## 📖 文档
+| Command | Permission | Description |
+|---|---|---|
+| `/hgw join [arena]` | `gw.join` (everyone by default) | Join a game / waiting room; selects automatically when no arena is given |
+| `/hgw leave` | `gw.leave` | Leave the waiting room or current game |
+| `/hgw gui` | `gw.gui` | Open the arena selector menu |
+| `/hgw status` | `gw.status` | Show current arena statuses |
+| `/hgw stats [player]` | `gw.stats` | In-game: current match stats; outside a game: server-wide lifetime stats (requires Redis stats sync) |
+| `/hgw shop` | `gw.shop` (everyone by default) | Open the core shop; read-only preview when outside a game or during waiting |
+| `/hgw rules` | `gw.rules` (everyone by default) | Browse the rule summary page by page |
+| `/hgw admin …` | `gw.admin.*` (OP by default) | Arena setup and management: create / setwait / setcenter / setspawn / setghastspawn / setradius / settargetradius / setghastamount / addchest [normal\|rare\|center] / removechest / addzone / removezone / enable / disable / resetgame / endgame [team] / reload / backup / freeze [on\|off] / rollback / settemplateprice / setuplimit / replay |
+| `/hgw debug info [arena]`, `/hgw debug start` | `gw.debug.*` | Debug: print internal state / skip the wait |
+| `/hgw doctor` | `gw.admin.doctor` | **Runtime health check (read-only)**: leftover entities, read-only protection, task/HUD/scoreboard leaks, stats and proxy status |
+| `/hgw selftest <world \| schedule --simulate \| stats --dry-run \| hud <player> \| rules>` | `gw.admin.selftest` | **In-plugin self-tests**, printing `[HGW-SELFTEST] PASS/FAIL` lines; `rules` checks static consistency of the shop / forge routes / resource table / crates / drops / language packs / arena config |
 
-- [构建指南](BUILD_GUIDE.md) - 如何构建和部署
-- [迁移指南](MIGRATION_TO_SLIMEWORLD.md) - 从 Multiverse 迁移到 SlimeWorld
-- [API 文档](docs/index.md) - SlimeWorld API 使用说明
-- [加载世界](docs/loading_worlds.md) - 如何加载世界
-- [属性配置](docs/properties.md) - 世界属性设置
+From the console you can run `doctor`, `selftest` (except hud), `rules`, `debug info`, and the `admin` subcommands reload / endgame / resetgame / enable / disable / backup / freeze / rollback / settemplateprice / setuplimit.
+`/gw admin replay` is run by a player: with no arguments it lists recorded matches, `/gw admin replay <game-id>` replays one in an idle arena, and `/gw admin replay stop` exits.
+`/hgw admin backup <arena>` is the **only** operation that writes template files at runtime (its meaning is "publish the current world as a template"; the arena must be disabled and empty).
 
-## 🛠️ 命令
+Party command `/party` (alias `/p`): create / invite / accept / decline / leave / kick / transfer / disband / info / chat.
 
-### 主命令 `/gw` 或 `/ghastwar`
+## 🔁 World Lifecycle (Core Change in 3.0)
 
-- `/gw admin` - 管理员命令
-  - `/gw admin create <name>` - 创建新场地
-  - `/gw admin setcenter <x> <y> <z>` - 设置中心点
-  - `/gw admin setradius <r>` - 设置场地半径
-  - `/gw admin addchest` - 添加战利品箱
+- **Read-only templates**: templates are always read in read-only mode, so ASP auto-save and shutdown-save never write them back; block, chest, and entity changes in live worlds are discarded on close.
+- **Close = sweep + no save**: before closing a world, remove all owned entities and transient entities (arrows, fireballs, dropped items, etc.), then call `unloadWorld(name, false)`.
+- **Sanitizing sweep on load**: when a world opens, leftover ghasts/furnaces/interactions/nameplates from older templates are removed.
+- **Task scopes**: all per-match tasks are registered in a single `TaskScope` and cancelled together when the match ends, so nothing leaks across matches.
+- **Generation checks on delayed callbacks**: if a world was closed or reopened while an async read was in flight, the stale result is discarded.
 
-- `/gw join` - 加入游戏
-- `/gw leave` - 离开游戏
-- `/gw status` - 查看场地状态
-- `/gw stats` - 查看个人统计
-- `/gw gui` - 打开游戏菜单
-- `/gw debug info|start` - 调试命令
+## 📖 Documentation
 
-### 队伍命令 `/party` 或 `/p`
+| Document | Contents |
+|---|---|
+| [GAME_RULES.md](GAME_RULES.md) | Game rules (single source of truth) |
+| [docs/01-audit.md](docs/01-audit.md) | Audit report: hidden issue list, module health, command system, Paper 1.21.11 compatibility checklist, rule traceability matrix |
+| [docs/02-plan.md](docs/02-plan.md) | Refactor / rewrite and verification plan |
+| [docs/03-implementation-plan.md](docs/03-implementation-plan.md) | Phased implementation plan, file list, and unplanned change log |
+| [docs/04-key-code.md](docs/04-key-code.md) | Key code notes (lifecycle, sweeping, task scopes, scheduling, verdicts, HUD, stats) |
+| [docs/05-verification.md](docs/05-verification.md) | Runtime verification package: commands and expected assertions (no results recorded) |
+| [docs/06-gradle.md](docs/06-gradle.md) | Gradle migration notes |
+| [docs/SUMMARY.md](docs/SUMMARY.md) | Summary of this work and items awaiting confirmation |
+| [docs/sql/create_stats_table.sql](docs/sql/create_stats_table.sql) | Match statistics table creation script |
 
-- `/party create` - 创建队伍
-- `/party invite <player>` - 邀请玩家
-- `/party accept` - 接受邀请
-- `/party leave` - 离开队伍
-- `/party chat <消息>` - 队伍聊天/游戏内队伍警报
-
-## 📦 项目结构
+## 📦 Project Structure
 
 ```
 Happy-Ghast-War/
-├── src/main/java/          # Java 源代码
-├── src/main/resources/     # 配置文件和资源
-├── docs/                   # 项目文档
-│   ├── index.md           # API 说明
-│   ├── loading_worlds.md  # 世界加载
-│   └── properties.md      # 属性配置
-├── arenas/                 # 场地配置和 SlimeWorld 文件
-├── pom.xml                 # Maven 配置
-├── README.md               # 项目说明
-└── BUILD_GUIDE.md          # 构建指南
+├── src/main/java/top/sparkpixel/hgw/
+│   ├── lifecycle/      # World lifecycle: TaskScope, EntityTags, WorldLifecycleService
+│   ├── game/core/      # Pure logic: GameClock, ShrinkPlan, WinResolver
+│   ├── game/rule/      # Pure logic: rule values and checks (currency, prices, upgrade tables, shop, crates, drops, building)
+│   ├── schedule/       # Joining and waiting rooms: JoinService, WaitingRoomManager, WaitingRoomAllocator
+│   ├── arena/          # Arena and match state machine
+│   ├── hud/            # HUD model, rendering, and Custom Nameplates bridge
+│   ├── stats/          # Match statistics pipeline (JSONL + optional JDBC + optional Redis cross-server sync)
+│   ├── game/replay/    # Match replay: recording, file format, playback
+│   ├── diagnostics/    # Doctor / SelfTests
+│   ├── game/{shop,forge,chest,prop,economy,item,systems,result}/  # Bukkit adapters for the rule systems (shop, forge, harness, crates, unique items, economy, building, results)
+│   └── …               # commands, events, ghast, scoreboard, tab, util
+├── src/test/java/      # Pure-logic unit tests (no Bukkit runtime required)
+├── src/main/resources/ # config.yml, plugin.yml, languages/, maps/example.yml
+├── docs/               # Audit, plan, and verification documents
+├── build.gradle.kts    # Gradle build script (Kotlin DSL)
+└── gradlew(.bat)       # Gradle Wrapper
 ```
 
-## 🔧 技术栈
+## 🔧 Tech Stack
 
-- **服务器**: Paper 1.21.10
-- **API**: Advanced Slime Paper 4.0.0-SNAPSHOT + TAB-API 6.1.2
-- **构建工具**: Maven
-- **Java 版本**: 21
+- **Server**: Paper 1.21.11 (AdvancedSlimePaper server)
+- **APIs**: AdvancedSlimePaper API 4.1.0, TAB-API 6.1.2, Custom Nameplates 3.0.33 (all `compileOnly`, provided by the server)
+- **Build tool**: Gradle (Kotlin DSL) + Gradle Wrapper
+- **Testing**: JUnit 5
+- **Java version**: 21
 
-## 🎯 游戏玩法
+## 🎯 Gameplay
 
-### 基本规则
+1. **Waiting phase**: players join; once the minimum player count is reached, the countdown starts
+2. **Development phase**: gather resources, buy gear and upgrade templates in the core shop, apply templates at the forge; the border does not shrink yet
+3. **Battle phase**: fight other teams and protect your own ghast
+4. **Shrinking phase**: the border shrinks in 6 stages; players outside keep taking damage
+5. **Endgame phase**: after shrinking finishes, all ghasts start taking damage until only one team remains
 
-1. **准备阶段**: 玩家加入场地，等待游戏开始
-2. **开发阶段**: 收集资源和升级装备
-3. **战斗阶段**: 场地缩小，对抗 Ghast
-4. **终极阶段**: 最终决战，争夺胜利
+## 🤝 Contributing
 
-### 升级系统
+Issues and pull requests are welcome! When reporting an issue, please include the output of `/hgw doctor` and the relevant `/hgw selftest` runs.
 
-- 铁匠台制作合金
-- 升级装备属性
-- 提升战斗力
+## 📄 License
 
-### 战利品
+This project is for learning and research purposes only.
 
-- 随机生成的战利品箱
-- 稀有掉落物
-- 资源收集
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-## 📄 许可证
-
-本项目仅供学习和研究使用。
-
-## 🔗 相关链接
+## 🔗 Related Links
 
 - [PaperMC](https://papermc.io/)
-- [Advanced Slime Paper](https://docs.infernalsuite.com/)
-- [SlimeWorld 格式](https://github.com/InfernalSuite/AdvancedSlimePaper)
+- [AdvancedSlimePaper](https://github.com/InfernalSuite/AdvancedSlimePaper)
 
 ---
 
-**版本**: 1.0-beta
-**更新日期**: 2026-08-13
-**服务器 IP**: ngup.eu.org
+**Version**: 3.0.0 (runtime behavior is pending in-game verification; see [docs/05-verification.md](docs/05-verification.md))

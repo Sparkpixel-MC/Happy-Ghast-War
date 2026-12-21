@@ -1,29 +1,45 @@
 name: HappyGhastWar
-version: 2.0-beta-2
+version: '${version}'
 main: top.sparkpixel.hgw.HappyGhastWar
-api-version: 1.21
+api-version: '1.21'
 description: A game similar to BedWars, but with gameplay more varied than BedWars
 author:
   - laowangowo
   - Sparkpixel-MC
 softdepend:
-  - SlimeWorldManager
   - AdvancedSlimePaper
+  - SlimeWorldManager
   - TAB
+  - CustomNameplates
 commands:
-  ghastwar:
-    description: Main command for HappyGhastWar
-    usage: /<command>
+  hgw:
+    description: HappyGhastWar main command (join/leave/gui/shop/rules/status/stats/admin/doctor/selftest/reload)
+    usage: /<command> help
     aliases:
       - gw
+      - ghastwar
   party:
     description: Party management command
     usage: /<command>
     aliases:
       - p
+# Permission model:
+#   Player commands default to true (previously unregistered, so Bukkit treated them as op-only and rejected all non-OP players)
+#   Admin and diagnostic commands default to op
+#   gw.* / party.* are the nodes actually checked by commands; happyghastwar.* are equivalent aliases, and either one is sufficient
 permissions:
   happyghastwar.admin:
-    description: Admin permissions
+    description: Admin permissions (all setup, admin and diagnostic commands)
+    default: op
+    children:
+      happyghastwar.create: true
+      happyghastwar.setup: true
+      gw.admin: true
+  happyghastwar.create:
+    description: Allow creating arenas
+    default: op
+  happyghastwar.setup:
+    description: Allow arena setup
     default: op
   happyghastwar.join:
     description: Allow joining games
@@ -31,9 +47,73 @@ permissions:
   happyghastwar.leave:
     description: Allow leaving games
     default: true
-  happyghastwar.create:
-    description: Allow creating arenas
+  gw.join:
+    description: /gw join, /hgw join
+    default: true
+    children:
+      happyghastwar.join: true
+  gw.leave:
+    description: /gw leave, /hgw leave
+    default: true
+    children:
+      happyghastwar.leave: true
+  gw.gui:
+    description: /gw gui, /hgw gui
+    default: true
+  gw.status:
+    description: /gw status
+    default: true
+  gw.stats:
+    description: /gw stats
+    default: true
+  gw.rules:
+    description: /gw rules (rule summary; console allowed)
+    default: true
+  gw.shop:
+    description: /gw shop (opens the core shop / preview)
+    default: true
+  gw.admin:
+    description: All /gw admin subcommands (create, setspawn, resetgame, backup, reload, endgame, freeze, rollback, settemplateprice, setuplimit, ...) plus doctor/selftest
     default: op
-  happyghastwar.setup:
-    description: Allow arena setup
+    children:
+      gw.admin.*: true
+      gw.admin.doctor: true
+      gw.admin.selftest: true
+  gw.admin.doctor:
+    description: /hgw doctor (read-only runtime health check; console allowed)
     default: op
+  gw.admin.selftest:
+    description: /hgw selftest (in-plugin self tests; console allowed)
+    default: op
+  gw.debug:
+    description: /gw debug subcommands
+    default: op
+    children:
+      gw.debug.*: true
+  party.create:
+    description: /party create
+    default: true
+  party.invite:
+    description: /party invite
+    default: true
+  party.accept:
+    description: /party accept
+    default: true
+  party.decline:
+    description: /party decline
+    default: true
+  party.leave:
+    description: /party leave
+    default: true
+  party.kick:
+    description: /party kick
+    default: true
+  party.transfer:
+    description: /party transfer
+    default: true
+  party.disband:
+    description: /party disband
+    default: true
+  party.info:
+    description: /party info
+    default: true

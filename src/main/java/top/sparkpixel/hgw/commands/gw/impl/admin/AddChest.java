@@ -9,6 +9,9 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import top.sparkpixel.hgw.game.rule.CrateLoot.CrateTier;
+
+import java.util.Locale;
 
 import java.util.List;
 
@@ -37,7 +40,14 @@ public class AddChest extends GWCommand {
             return;
         }
 
-        arenaConfig.addChest(block.getLocation());
+        // Rule §7.2: crates come in normal / rare / center tiers; no argument = default tier (config.yml crates.default-tier)
+        String tier = params.isEmpty() ? null : params.getFirst();
+        CrateTier parsed = tier == null ? null : CrateTier.byId(tier);
+        if (tier != null && parsed == null) {
+            Text.send(player, "<red>未知的物资箱档位：" + tier + "。可用：normal（普通）/ rare（稀有）/ center（中心）");
+            return;
+        }
+        arenaConfig.addChest(block.getLocation(), parsed == null ? null : parsed.name().toLowerCase(Locale.ROOT));
 
         Text.send(player, HappyGhastWar.language.getContent("commands.setSuccess"));
     }

@@ -1,17 +1,15 @@
 package top.sparkpixel.hgw.arena;
 
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 缩圈检测类
- * 用于检测生物是否在指定圆形区域外
+ * Circle shrink detection class
+ * Used to detect whether an entity is outside the specified circular area
  */
 public class CircleShrinker {
 
@@ -40,24 +38,24 @@ public class CircleShrinker {
 
         Location entityLoc = entity.getLocation();
 
-        // 检查世界是否相同
+        // Check whether the worlds are the same
         if (!center.getWorld().equals(entityLoc.getWorld())) {
-            return true; // 不同世界视为在圈外
+            return true; // A different world is treated as outside the circle
         }
 
-        // 计算水平距离
+        // Calculate horizontal distance
         double distanceSquared = calculateHorizontalDistanceSquared(center, entityLoc);
 
-        // 二维检测
+        // 2D check
         if (!checkYAxis) {
             return distanceSquared > radius * radius;
         }
 
-        // 三维检测 - 检查Y轴
+        // 3D check - check the Y axis
         boolean insideYRange = entityLoc.getY() >= minY && entityLoc.getY() <= maxY;
         boolean insideHorizontal = distanceSquared <= radius * radius;
 
-        // 在圈内需要同时满足水平距离和Y轴范围
+        // Being inside the circle requires both horizontal distance and Y-axis range to match
         return !(insideHorizontal && insideYRange);
     }
 
@@ -75,7 +73,7 @@ public class CircleShrinker {
         }
 
         double distance = calculateHorizontalDistance(center, playerLoc);
-        return distance - radius; // 正数=在圈外，负数=在圈内
+        return distance - radius; // Positive = outside the circle, negative = inside the circle
     }
 
     public List<Player> getPlayersInsideCircle() {
@@ -113,6 +111,11 @@ public class CircleShrinker {
 
     public double getRadius() {
         return radius;
+    }
+
+    /** Set the radius directly from the shrink plan (must not be less than 0) */
+    public void setRadius(double radius) {
+        this.radius = Math.max(0, radius);
     }
 
     public Location getCenter() {

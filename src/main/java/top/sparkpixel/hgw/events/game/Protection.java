@@ -36,6 +36,17 @@ public class Protection implements Listener {
         this.ghastWar = ghastWar;
     }
 
+    /** Rule 14-8: during a frozen match, all damage inside the arena is cancelled */
+    @EventHandler(ignoreCancelled = true)
+    public void frozenDamage(EntityDamageEvent e){
+        if (!(e.getEntity() instanceof Player player)) return;
+        Arena arena = ghastWar.arena(player.getWorld().getName());
+        if (arena != null && arena.isEnable() && arena.getStatus() == Arena.GameStatus.PLAYING && arena.isFrozen()
+                && arena.isInGame(player)) {
+            e.setCancelled(true);
+        }
+    }
+
     @EventHandler
     public void damage(EntityDamageByEntityEvent e){
         if (e.getEntity().getType() != EntityType.HAPPY_GHAST) return;
@@ -55,12 +66,16 @@ public class Protection implements Listener {
                 return;
             }
         }
-        if (!(damager instanceof Player)) return;
+        if (!(damager instanceof Player attacker)) return;
+        if (arena.isFrozen() || !arena.isRunning()) {
+            e.setCancelled(true);
+            return;
+        }
         for (Team team : arena.getTeams()){
             if (team.getGhasts().contains(ghast)){
                 ghast_team = team;
             }
-            if (team.getPlayers().contains((Player) damager)){
+            if (team.getPlayers().contains(attacker)){
                 damager_team = team;
             }
         }
@@ -70,21 +85,26 @@ public class Protection implements Listener {
         if (ghast_team == null || damager_team == null) return;
 
         if (ghast_team.equals(damager_team)){
-            Text.send(e.getDamager(), ghastWar.getLanguage(damager instanceof Player ? (Player) damager : null).getContent("game.protect-ghast"));
+            // Send the message to the player themselves: previously it was sent to e.getDamager() (an arrow/fireball projectile), so the player never actually received it
+            Text.send(attacker, ghastWar.getLanguage(attacker).getContent("game.protect-ghast"));
             e.setCancelled(true);
         } else {
-            // 应用护甲减伤
+            // Apply armor damage reduction
             double damage = e.getDamage();
-            double reduction = ghast.getArmorLevel() * 0.05; // 每级护甲减少5%伤害
+            double reduction = ghast.getArmorLevel() * 0.05; // Each armor level reduces damage by 5%
             double reducedDamage = damage * (1 - reduction);
 
             if (reducedDamage < damage) {
-                // 记录伤害减免信息
-                Text.send((Player) damager,
+                // Record damage reduction information
+                Text.send(attacker,
                         "<gray>乐魂护甲减免了 " + String.format("%.1f", damage - reducedDamage) + " 点伤害!");
             }
 
             e.setDamage(reducedDamage);
+            // Effective damage dealt to the Happy Ghast counts toward this match's statistics (only if the event was not cancelled)
+            if (arena.isRunning() && arena.getStatistics() != null && !e.isCancelled()) {
+                arena.getStatistics().recordGhastDamage(attacker, Math.max(0, reducedDamage));
+            }
         }
     }
 
@@ -125,6 +145,7 @@ public class Protection implements Listener {
             return;
         }
         e.blockList().removeIf(block -> block.getType() == Material.FURNACE || block.getType() == Material.BLAST_FURNACE);
+        protectFromExplosion(arena, e.blockList());
         for (Block block : e.blockList()){
             block.setType(Material.AIR);
         }
@@ -140,10 +161,20 @@ public class Protection implements Listener {
             return;
         }
         e.blockList().removeIf(block -> block.getType() == Material.FURNACE || block.getType() == Material.BLAST_FURNACE);
+        protectFromExplosion(arena, e.blockList());
         for (Block block : e.blockList()){
             block.setType(Material.AIR);
         }
         e.blockList().clear();
+    }
+
+    /**
+     * Explosions do not destroy: resource blocks (which would disrupt the respawn schedule), the Happy Ghast spawn protection zone, registered supply crates, and team shops (furnaces).
+     */
+    private void protectFromExplosion(Arena arena, List<Block> blocks) {
+        var resources = ghastWar.ruleConfig().resources();
+        blocks.removeIf(block -> resources.isResource(block.getType().name())
+                || arena.getSystems().build().inGhastSpawnProtection(block.getLocation()));
     }
 
     @EventHandler
@@ -156,8 +187,8 @@ public class Protection implements Listener {
         }
     }
 
-    // 告示牌不可被编辑：潜行右键打开的编辑界面在确认时触发 SignChangeEvent，
-    // 取消即还原原文（悬挂式告示牌同受保护）；搭建地图时 /gw disable 后不受影响
+    // Signs cannot be edited: the edit screen opened by sneak-right-clicking triggers SignChangeEvent on confirmation,
+    // cancelling it restores the original text (hanging signs are protected as well); during map setup, /gw disable disables this protection
     @EventHandler(ignoreCancelled = true)
     public void signEdit(SignChangeEvent e){
         if (!HappyGhastWar.arenas.containsKey(e.getBlock().getWorld().getName())) return;
@@ -173,7 +204,7 @@ public class Protection implements Listener {
         if (!arena.isEnable()) return;
         if (arena.status != Arena.GameStatus.PLAYING) return;
         if (e.getCause() != EntityDamageEvent.DamageCause.FALL) return;
-        // 摔落伤害默认开启（game.fall-damage: true），仅当场地配置显式关闭时才取消
+        // Fall damage is enabled by default (game.fall-damage: true); cancelled only when the arena config explicitly disables it
         if (!arena.getArenaConfig().isFallDamageEnabled()) {
             e.setCancelled(true);
         }
@@ -206,19 +237,37 @@ public class Protection implements Listener {
     }
 
 
+    /** Default value used when the whitelist is not configured (or the key is removed): entities needed for the match plus common combat entities like experience orbs and potions */
+    public static final List<String> DEFAULT_ENTITY_WHITELIST = List.of(
+            "HAPPY_GHAST", "ITEM", "BLOCK_DISPLAY", "TEXT_DISPLAY", "INTERACTION", "FIREWORK_ROCKET",
+            "ARROW", "SPECTRAL_ARROW", "FISHING_BOBBER", "WIND_CHARGE", "FIREBALL", "SMALL_FIREBALL",
+            "TNT", "TNT_MINECART", "EXPERIENCE_ORB", "SPLASH_POTION", "LINGERING_POTION",
+            "TRIDENT", "SNOWBALL", "EGG", "ENDER_PEARL", "EVOKER_FANGS");
+
     @EventHandler
     public void entitySpawn(EntitySpawnEvent e){
-        if (!HappyGhastWar.arenas.containsKey(e.getEntity().getWorld().getName())) return;
-        List<String> white = HappyGhastWar.config.getStringList("entity-white-list");
+        Arena arena = ghastWar.arena(e.getEntity().getWorld().getName());
+        if (arena == null) return;
+        // Audit H-26: the whitelist comes from entity-white-list in config.yml; fall back to the built-in default if the key does not exist
+        List<String> white = ghastWar.getConfig().isList("entity-white-list")
+                ? ghastWar.getConfig().getStringList("entity-white-list") : DEFAULT_ENTITY_WHITELIST;
         if (white.contains(e.getEntity().getType().name())) return;
 
         e.setCancelled(true);
     }
 
+    /**
+     * Rule 8.3: equipment bound to an upgrade route cannot be dropped for teammates; other items (including unique items, which can be picked up after dropping on death per rule 11.2) may be dropped.
+     */
     @EventHandler
     public void playerDrop(PlayerDropItemEvent e){
-        if (!HappyGhastWar.arenas.containsKey(e.getPlayer().getWorld().getName())) return;
-        e.setCancelled(true);
+        Arena arena = ghastWar.arena(e.getPlayer().getWorld().getName());
+        if (arena == null || !arena.isEnable() || !arena.isInGame(e.getPlayer())) return;
+        if (top.sparkpixel.hgw.game.item.HgwItems.isBound(e.getItemDrop().getItemStack())) {
+            e.setCancelled(true);
+            Text.send(e.getPlayer(), top.sparkpixel.hgw.game.economy.RuleText.raw(
+                    ghastWar.getLanguage(e.getPlayer()), "trade.blocked-drop"));
+        }
     }
 
     @EventHandler
