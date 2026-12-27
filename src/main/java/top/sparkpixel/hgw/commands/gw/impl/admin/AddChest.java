@@ -40,14 +40,16 @@ public class AddChest extends GWCommand {
             return;
         }
 
-        // Rule §7.2: crates come in normal / rare / center tiers; no argument = default tier (config.yml crates.default-tier)
+        // Rule §7.2: crates come in normal / rare / center tiers; "team" registers a shared team chest block;
+        // no argument = default tier (config.yml crates.default-tier)
         String tier = params.isEmpty() ? null : params.getFirst();
-        CrateTier parsed = tier == null ? null : CrateTier.byId(tier);
-        if (tier != null && parsed == null) {
-            Text.send(player, "<red>未知的物资箱档位：" + tier + "。可用：normal（普通）/ rare（稀有）/ center（中心）");
+        boolean team = tier != null && (tier.equalsIgnoreCase("team") || tier.equals("队伍箱"));
+        CrateTier parsed = team || tier == null ? null : CrateTier.byId(tier);
+        if (tier != null && !team && parsed == null) {
+            Text.send(player, "<red>未知的箱子类型：" + tier + "。可用：normal（普通）/ rare（稀有）/ center（中心）/ team（队伍箱）");
             return;
         }
-        arenaConfig.addChest(block.getLocation(), parsed == null ? null : parsed.name().toLowerCase(Locale.ROOT));
+        arenaConfig.addChest(block.getLocation(), team ? "team" : (parsed == null ? null : parsed.name().toLowerCase(Locale.ROOT)));
 
         Text.send(player, HappyGhastWar.language.getContent("commands.setSuccess"));
     }

@@ -19,12 +19,13 @@ import java.util.stream.Stream;
  */
 public class Admin extends GWCommand {
     private static final Set<String> CONSOLE_SUBCOMMANDS = Set.of("resetgame", "reset", "endgame", "enable", "disable",
-            "backup", "freeze", "rollback", "settemplateprice", "setuplimit");
+            "backup", "freeze", "rollback", "settemplateprice", "setuplimit", "reloadarena", "reloadarenas");
     private static final List<GWCommand> COMMANDS = ImmutableList.of(new Create(), new SetSpawn(), new SetGhastSpawn(),
             new SetGhastAmount(), new SetWait(), new SetCenter(), new SetRadius(), new SetTargetRadius(), new BackUp(),
             new Disable(), new Enable(), new AddChest(), new RemoveChest(), new SetLobby(), new UpgradeGhastArmor(),
             new ResetGame(), new AddZone(), new RemoveZone(), new EndGame(), new Reload(), new Freeze(), new Rollback(),
-            new SetTemplatePrice(), new SetUpLimit(), new Replay());
+            new SetTemplatePrice(), new SetUpLimit(), new Replay(), new Spectate(), new ReloadArena(),
+            new Edit(), new EndEdit());
     private final Map<String, GWCommand> commands;
 
     public Admin(){
@@ -75,6 +76,14 @@ public class Admin extends GWCommand {
             case "reload" -> {
                 plugin.reloadAll();
                 Text.send(sender, "<green>配置已重载（语言 / HUD / 等待世界设置）。");
+            }
+            case "reloadarena", "reloadarenas" -> {
+                List<String> reloaded = plugin.reloadArenaConfigs(arenaArg);
+                if (reloaded.isEmpty()) {
+                    Text.send(sender, "<red>找不到场地 " + arenaArg + "。可用：" + String.join(", ", HappyGhastWar.getArenas().keySet()));
+                } else {
+                    Text.send(sender, "<green>已从磁盘重载场地配置: " + String.join(", ", reloaded));
+                }
             }
             case "resetgame", "reset" -> {
                 Arena arena = requireArena(plugin, sender, arenaArg);

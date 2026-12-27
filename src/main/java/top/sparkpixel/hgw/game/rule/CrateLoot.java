@@ -32,14 +32,16 @@ public final class CrateLoot {
     public enum LootKind {
         CURRENCY,
         TEMPLATE,
-        UNIQUE
+        UNIQUE,
+        /** Vanilla item; id is the Bukkit material name (e.g. COAL, OAK_LOG, GOLDEN_APPLE, DIAMOND_SWORD) */
+        ITEM
     }
 
     /**
      * A single loot entry.
      *
      * @param kind    Kind
-     * @param id      Currency name for CURRENCY ({@link Currency#name()}), template id for TEMPLATE, unique item id for UNIQUE
+     * @param id      Currency name for CURRENCY ({@link Currency#name()}), template id for TEMPLATE, unique item id for UNIQUE, material name for ITEM
      * @param amount  Amount
      */
     public record Loot(LootKind kind, String id, int amount) {
@@ -88,6 +90,19 @@ public final class CrateLoot {
                 if (random.nextInt(100) < 10) {
                     loot.add(currency(Currency.WIND_CHARGE, 1));
                 }
+                // Common supply items
+                if (random.nextInt(100) < 50) {
+                    loot.add(item("COAL", between(random, 4, 8)));
+                }
+                if (random.nextInt(100) < 40) {
+                    loot.add(item("OAK_LOG", between(random, 4, 8)));
+                }
+                if (random.nextInt(100) < 15) {
+                    loot.add(item("GOLDEN_APPLE", 1));
+                }
+                if (random.nextInt(100) < 10) {
+                    loot.add(item("DIAMOND_SWORD", 1));
+                }
             }
             case RARE -> {
                 loot.add(currency(Currency.EMERALD, between(random, 4, 8)));
@@ -100,11 +115,27 @@ public final class CrateLoot {
                 if (random.nextInt(100) < 10) {
                     loot.add(currency(Currency.TEMPLATE_SHARD, 1));
                 }
+                if (random.nextInt(100) < 20) {
+                    loot.add(currency(Currency.WIND_CHARGE, between(random, 1, 2)));
+                }
+                if (random.nextInt(100) < 60) {
+                    loot.add(item("COAL", between(random, 8, 16)));
+                }
+                if (random.nextInt(100) < 50) {
+                    loot.add(item("OAK_LOG", between(random, 8, 16)));
+                }
+                if (random.nextInt(100) < 30) {
+                    loot.add(item("GOLDEN_APPLE", between(random, 1, 2)));
+                }
+                if (random.nextInt(100) < 25) {
+                    loot.add(item("DIAMOND_SWORD", 1));
+                }
             }
             case CENTER -> {
                 loot.add(currency(Currency.EMERALD, between(random, 6, 10)));
                 loot.add(currency(Currency.DIAMOND, 2));
                 loot.add(currency(Currency.HEAVY_CORE, 1));
+                loot.add(currency(Currency.WIND_CHARGE, between(random, 2, 3)));
                 if (random.nextInt(100) < 20) {
                     List<TemplateType> pool = opts.enabledTemplates().isEmpty() ? ruleTemplates() : opts.enabledTemplates();
                     loot.add(new Loot(LootKind.TEMPLATE, pool.get(random.nextInt(pool.size())).id(), 1));
@@ -113,6 +144,10 @@ public final class CrateLoot {
                 if (!opts.enabledUniques().isEmpty() && random.nextDouble() < opts.centerUniqueChance()) {
                     loot.add(new Loot(LootKind.UNIQUE, opts.enabledUniques().get(random.nextInt(opts.enabledUniques().size())), 1));
                 }
+                loot.add(item("COAL", between(random, 12, 24)));
+                loot.add(item("OAK_LOG", between(random, 12, 24)));
+                loot.add(item("GOLDEN_APPLE", 2));
+                loot.add(item("DIAMOND_SWORD", 1));
             }
         }
         return loot;
@@ -150,6 +185,10 @@ public final class CrateLoot {
 
     private static Loot currency(Currency currency, int amount) {
         return new Loot(LootKind.CURRENCY, currency.name(), amount);
+    }
+
+    private static Loot item(String material, int amount) {
+        return new Loot(LootKind.ITEM, material, amount);
     }
 
     private static int between(Random random, int min, int max) {

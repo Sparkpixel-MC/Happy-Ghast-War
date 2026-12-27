@@ -2,17 +2,23 @@ package top.sparkpixel.hgw.ghast.skill;
 
 import top.sparkpixel.hgw.HappyGhastWar;
 import top.sparkpixel.hgw.arena.Arena;
+import top.sparkpixel.hgw.game.economy.RuleConfig;
+import top.sparkpixel.hgw.game.economy.RuleText;
+import top.sparkpixel.hgw.game.item.HgwItems;
 import top.sparkpixel.hgw.ghast.GameGhast;
+import top.sparkpixel.hgw.util.Language;
 import top.sparkpixel.hgw.util.SoundUtil;
 import top.sparkpixel.hgw.util.Text;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
@@ -35,6 +41,9 @@ public class GhastSkillManager {
     private final HappyGhastWar ghastWar;
     private final Arena arena;
     private final Map<GameGhast, SkillCooldown> skillCooldowns = new HashMap<>();
+    /** Nitro Boost: pending cooldown end time and active boost end time per Ghast */
+    private final Map<GameGhast, Long> nitroCooldownUntil = new HashMap<>();
+    private final Map<GameGhast, Long> nitroActiveUntil = new HashMap<>();
 
     public GhastSkillManager(HappyGhastWar ghastWar, Arena arena) {
         this.ghastWar = ghastWar;
@@ -297,6 +306,114 @@ public class GhastSkillManager {
         });
     }
 
+    // ---------------------------------------------------------------- Nitro Boost (purchased from the ghast shop)
+
+    /** Whether the Nitro Boost is currently active on this Ghast */
+    public boolean isNitroActive(GameGhast ghast) {
+        Long until = nitroActiveUntil.get(ghast);
+        return until != null && until > System.currentTimeMillis();
+    }
+
+    /** Remaining Nitro Boost cooldown in seconds (0 = ready) */
+    public long nitroCooldownRemaining(GameGhast ghast) {
+        long until = nitroCooldownUntil.getOrDefault(ghast, 0L);
+        long remaining = until - System.currentTimeMillis();
+        return remaining <= 0 ? 0 : (remaining + 999) / 1000;
+    }
+
+    /** Duration of the Nitro Boost in seconds (for shop display) */
+    public int nitroDurationSeconds() {
+        return ghastWar.ruleConfig().nitroBoostDurationSeconds();
+    }
+
+    /**
+     * Purchase and activate the Nitro Boost on a Ghast: pays the configured price, temporarily raises movement speed
+     * for a fixed duration, then restores it and starts the cooldown.
+     *
+     * @return whether the boost was activated
+     */
+    public boolean activateNitro(GameGhast ghast, Player rider) {
+        if (ghast == null || rider == null || !arena.isRunning() || !arena.isInGame(rider)
+                || !alive(ghast.getHappyGhast())) {
+            return false;
+        }
+        Language language = ghastWar.getLanguage(rider);
+        RuleConfig rules = ghastWar.ruleConfig();
+        if (!rules.isGhastSkillsEnabled()) {
+            Text.send(rider, RuleText.raw(language, "ghast.skills-disabled"));
+            return false;
+        }
+        var team = arena.getPlayerTeam(rider);
+        if (team == null || !team.getGhasts().contains(ghast)) {
+            Text.send(rider, RuleText.raw(language, "shop.nitro-not-yours"));
+            return false;
+        }
+        if (isNitroActive(ghast)) {
+            Text.send(rider, RuleText.raw(language, "shop.nitro-active"));
+            return false;
+        }
+        long cooldown = nitroCooldownRemaining(ghast);
+        if (cooldown > 0) {
+            Text.send(rider, RuleText.line(language, "shop.nitro-cooldown", String.valueOf(cooldown)));
+            return false;
+        }
+        if (!ghastWar.economy().take(rider, rules.nitroBoostPrice())) {
+            Text.send(rider, RuleText.line(language, "shop.not-enough",
+                    net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                            .serialize(ghastWar.economy().missing(rider, rules.nitroBoostPrice()))));
+            return false;
+        }
+
+        HappyGhast entity = ghast.getHappyGhast();
+        int duration = rules.nitroBoostDurationSeconds();
+        applyNitroModifier(entity, rules.nitroBoostSpeedMultiplier());
+        long end = System.currentTimeMillis() + duration * 1000L;
+        nitroActiveUntil.put(ghast, end);
+        nitroCooldownUntil.put(ghast, end + rules.nitroBoostCooldownSeconds() * 1000L);
+        Text.send(rider, RuleText.line(language, "shop.nitro-used", String.valueOf(duration)));
+        SoundUtil.playAt(entity.getWorld(), entity.getLocation(), "nitro-boost", Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1.0f, 1.0f);
+        periodic(5, () -> {
+            if (!alive(entity)) {
+                nitroActiveUntil.remove(ghast);
+                return false;
+            }
+            if (System.currentTimeMillis() >= end) {
+                removeNitroModifier(entity);
+                nitroActiveUntil.remove(ghast);
+                if (rider.isOnline()) {
+                    Text.send(rider, RuleText.raw(ghastWar.getLanguage(rider), "shop.nitro-ended"));
+                }
+                return false;
+            }
+            entity.getWorld().spawnParticle(Particle.CLOUD, entity.getLocation(), 4, 0.3, 0.3, 0.3, 0.02);
+            return true;
+        });
+        return true;
+    }
+
+    private static void applyNitroModifier(HappyGhast entity, double multiplier) {
+        if (entity == null || !entity.isValid()) {
+            return;
+        }
+        var speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed == null) {
+            return;
+        }
+        speed.removeModifier(HgwItems.key("nitro_boost"));
+        speed.addTransientModifier(new AttributeModifier(HgwItems.key("nitro_boost"), multiplier - 1.0,
+                AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+    }
+
+    private static void removeNitroModifier(HappyGhast entity) {
+        if (entity == null || !entity.isValid()) {
+            return;
+        }
+        var speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed != null) {
+            speed.removeModifier(HgwItems.key("nitro_boost"));
+        }
+    }
+
     /**
      * Get skill cooldown information
      */
@@ -316,5 +433,7 @@ public class GhastSkillManager {
      */
     public void cleanup() {
         skillCooldowns.clear();
+        nitroCooldownUntil.clear();
+        nitroActiveUntil.clear();
     }
 }

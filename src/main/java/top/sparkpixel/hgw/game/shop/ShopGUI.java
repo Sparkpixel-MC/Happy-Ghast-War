@@ -98,6 +98,8 @@ public final class ShopGUI implements Listener {
     private static final int SLOT_FORGE = 51;
     /** Harness upgrade: only shown when the shop is opened via a Ghast */
     private static final int SLOT_HARNESS = 48;
+    /** Nitro Boost purchase: only shown when the shop is opened via a Ghast */
+    private static final int SLOT_NITRO = 44;
     private static final int SLOT_SNOW = 53;
     /** Slots of the Extras page (one-to-one with {@link #EXTRA_IDS}) */
     private static final int[] EXTRA_SLOTS = {10, 11, 12, 13, 19, 20, 21, 22};
@@ -222,6 +224,7 @@ public final class ShopGUI implements Listener {
                     RuleText.lines(language, "shop.forge-lore")));
             if (context.ghast() != null) {
                 inventory.setItem(SLOT_HARNESS, harnessOffer(player, context, language, wallet));
+                inventory.setItem(SLOT_NITRO, nitroOffer(context, language, wallet));
             }
             if (rules.isLegacyExtras()) {
                 inventory.setItem(SLOT_ARROW_MAKER, button(Material.FLETCHING_TABLE,
@@ -366,6 +369,27 @@ public final class ShopGUI implements Listener {
                 RuleText.line(language, "harness.name"), lore);
     }
 
+    /** Nitro Boost button (purchasable timed Ghast speed boost) */
+    private ItemStack nitroOffer(Context context, Language language, Map<Currency, Integer> wallet) {
+        RuleConfig rules = plugin.ruleConfig();
+        top.sparkpixel.hgw.ghast.skill.GhastSkillManager skills = arena.getSkillManager();
+        List<Component> lore = new ArrayList<>();
+        lore.add(RuleText.line(language, "shop.nitro-lore", String.valueOf(rules.nitroBoostDurationSeconds())));
+        if (skills.isNitroActive(context.ghast())) {
+            lore.add(RuleText.line(language, "shop.nitro-active"));
+        } else {
+            long cooldown = skills.nitroCooldownRemaining(context.ghast());
+            if (cooldown > 0) {
+                lore.add(RuleText.line(language, "shop.nitro-cooldown", String.valueOf(cooldown)));
+            }
+        }
+        boolean affordable = rules.nitroBoostPrice().isAffordable(wallet::get);
+        lore.add(RuleText.cost(language, rules.nitroBoostPrice()).colorIfAbsent(affordable
+                ? net.kyori.adventure.text.format.NamedTextColor.GOLD : net.kyori.adventure.text.format.NamedTextColor.RED));
+        lore.add(RuleText.line(language, context.preview() ? "shop.preview-only" : "shop.click-buy"));
+        return button(Material.SUGAR, RuleText.line(language, "shop.nitro-name"), lore);
+    }
+
     /** Shelf display for a legacy extra item */
     private ItemStack extraOffer(Player player, Context context, Language language, Map<Currency, Integer> wallet, String id) {
         Material material = switch (id) {
@@ -450,6 +474,16 @@ public final class ShopGUI implements Listener {
                 if (context.preview()) {
                     Text.send(player, RuleText.raw(plugin.getLanguage(player), "shop.preview-only"));
                 } else if (arena.systems().harness().upgrade(player, context.ghast())) {
+                    render(player, holder);
+                }
+            }
+            return;
+        }
+        if (slot == SLOT_NITRO) {
+            if (context.ghast() != null) {
+                if (context.preview()) {
+                    Text.send(player, RuleText.raw(plugin.getLanguage(player), "shop.preview-only"));
+                } else if (arena.getSkillManager().activateNitro(context.ghast(), player)) {
                     render(player, holder);
                 }
             }

@@ -182,6 +182,7 @@ game:
   party-too-large: '<red>Team ist zu groß!'
   party-not-enough-space: "<red>Dieses Spiel hat nicht genug Platz für Ihr gesamtes Team"
   airdrop-warning: '<red><bold>[AIRDROP]<reset> Airdrop kommt in der Nähe von <yellow>{x}, {y}, {z}<red>!'
+  airdrop-expired: '<red><bold>[AIRDROP]<reset> Der nicht geöffnete Luftabwurf ist explodiert und verschwunden!'
   neutral-zone-mining: '<yellow>Neutraler Bereich > {0}{1} Team <gray>baut die neutrale Ader ab!'
   private-zone-locked: '<red>Dies ist die Gebietsressource von {0}{1} Team<red>! Du kannst sie nicht abbauen.'
   kill-streak-2: '{0}{1} <gray>hat gerade einen <white>Doppel-Kill<gray>!'
@@ -464,6 +465,13 @@ rules:
     craft-need: '<red>Du brauchst {0} Vorlagenscherben (du hast {1})'
     craft-done: '<green>Hergestellt: <yellow>{item}'
     maxed: '<gray>Bereits auf der höchsten Stufe'
+    nitro-name: '<yellow>Nitro-Boost'
+    nitro-lore: '<gray>Beschleunigt deinen Ghast stark für {0} Sekunden'
+    nitro-active: '<gray>Nitro-Boost ist aktiv'
+    nitro-cooldown: '<gray>Abklingzeit: <yellow>{0}<gray> Sekunden'
+    nitro-used: '<green>Nitro-Boost aktiviert! Hält {0} Sekunden'
+    nitro-ended: '<gray>Nitro-Boost beendet'
+    nitro-not-yours: '<red>Du kannst nur den Ghast deines eigenen Teams verstärken'
   extra:
     arrow_maker:
       name: '<yellow>Pfeilherstellung'
@@ -547,6 +555,8 @@ rules:
     off: '<green>Das Spiel wurde fortgesetzt'
   spectator:
     join: '<yellow>Dein Team wurde eliminiert, du schaust jetzt zu. Mit <green>/gw leave <yellow>verlassen'
+    admin-join: '<green>Du bist als Admin-Zuschauer beigetreten. Verlasse mit /gw leave'
+    admin-fail: '<red>Zuschauen nicht möglich: Das Spiel läuft nicht oder du bist bereits dabei'
   preview:
     item-name: '<yellow>Laden-Vorschau / Regeln'
     item-lore:

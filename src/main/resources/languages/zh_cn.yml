@@ -187,6 +187,7 @@ game:
   party-too-large: '<red>队伍规模过大！'
   party-not-enough-space: "<red>当前游戏没有足够的空间容纳你的整个队伍"
   airdrop-warning: '<red><bold>【空投警报】<reset> 空投即将降落于 <yellow>{x}, {y}, {z}<red> 附近！'
+  airdrop-expired: '<red><bold>【空投】<reset> 空投已爆炸！'
   neutral-zone-mining: '<yellow>中立矿脉 > {0}{1}队 <gray>正在开采中立矿脉！'
   private-zone-locked: '<red>这是 {0}{1}队 <red>的领地资源，你不能开采！'
   kill-streak-2: '{0}{1} <gray>完成了 <white>双杀<gray>！'
@@ -472,6 +473,13 @@ rules:
     craft-need: '<red>需要 {0} 个模板碎片（你有 {1} 个）'
     craft-done: '<green>合成得到: <yellow>{item}'
     maxed: '<gray>已经达到最高等级'
+    nitro-name: '<yellow>氮气加速'
+    nitro-lore: '<gray>让本队乐魂大幅加速，持续 {0} 秒'
+    nitro-active: '<gray>氮气加速生效中'
+    nitro-cooldown: '<gray>冷却中：<yellow>{0}<gray> 秒'
+    nitro-used: '<green>氮气加速启动！持续 {0} 秒'
+    nitro-ended: '<gray>氮气加速结束'
+    nitro-not-yours: '<red>只能强化本队的乐魂'
   extra:
     arrow_maker:
       name: '<yellow>制箭'
@@ -555,6 +563,8 @@ rules:
     off: '<green>比赛已解除冻结'
   spectator:
     join: '<yellow>你的队伍已被淘汰，已进入观战。使用 <green>/gw leave <yellow>离开'
+    admin-join: '<green>你已以管理员身份旁观本局游戏，使用 /gw leave 离开'
+    admin-fail: '<red>无法旁观：对局不在进行中，或你已在该对局/旁观中'
   preview:
     item-name: '<yellow>商店预览 / 玩法规则'
     item-lore:

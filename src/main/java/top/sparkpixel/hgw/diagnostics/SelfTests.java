@@ -765,6 +765,8 @@ public final class SelfTests {
                         ok &= TemplateType.byId(item.id()) != null && materialExists(TemplateType.byId(item.id()).material());
                     } else if (item.kind() == CrateLoot.LootKind.UNIQUE) {
                         ok &= UniqueItem.byId(item.id()) != null;
+                    } else if (item.kind() == CrateLoot.LootKind.ITEM) {
+                        ok &= materialExists(item.id());
                     }
                     if (!ok) {
                         bad++;

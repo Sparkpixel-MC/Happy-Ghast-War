@@ -296,7 +296,7 @@ class RuleSystemsTest {
             emeraldsMax = Math.max(emeraldsMax, emeralds);
             diamonds += loot.stream().anyMatch(l -> l.id().equals("DIAMOND")) ? 1 : 0;
             wind += loot.stream().anyMatch(l -> l.id().equals("WIND_CHARGE")) ? 1 : 0;
-            assertTrue(loot.stream().allMatch(l -> l.kind() == LootKind.CURRENCY));
+            assertTrue(loot.stream().allMatch(l -> l.kind() == LootKind.CURRENCY || l.kind() == LootKind.ITEM));
         }
         assertEquals(2, emeraldsMin);
         assertEquals(5, emeraldsMax);

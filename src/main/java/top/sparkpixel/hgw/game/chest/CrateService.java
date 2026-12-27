@@ -67,8 +67,16 @@ public final class CrateService implements Listener {
         stop();
         crates.clear();
         CrateTier defaultTier = CrateLoot.CrateTier.byId(plugin.ruleConfig().crateDefaultTier());
+        List<Location> teamChestBlocks = new ArrayList<>();
         for (ArenaConfig.ChestEntry entry : arena.getArenaConfig().getChestEntries()) {
             Location location = entry.location();
+            // Team chests (tier "team") are handled by TeamChest, not filled as supply crates
+            if ("team".equalsIgnoreCase(entry.tier())) {
+                if (location != null && location.getWorld() != null && location.getWorld().equals(arena.getWorld())) {
+                    teamChestBlocks.add(location.toBlockLocation());
+                }
+                continue;
+            }
             CrateTier tier = entry.tier() == null ? defaultTier : CrateLoot.CrateTier.byId(entry.tier());
             if (location == null || location.getWorld() == null || tier == null) {
                 continue;
@@ -77,6 +85,7 @@ public final class CrateService implements Listener {
                 crates.put(location.toBlockLocation(), tier);
             }
         }
+        arena.teamChest.setBlockLocations(teamChestBlocks);
         if (crates.isEmpty()) {
             return;
         }
@@ -158,6 +167,17 @@ public final class CrateService implements Listener {
                 UniqueItem item = UniqueItem.byId(loot.id());
                 if (item != null && plugin.ruleConfig().isUniqueEnabled(item)) {
                     stacks.add(plugin.uniques().create(item, language));
+                }
+            }
+            case ITEM -> {
+                org.bukkit.Material material = org.bukkit.Material.matchMaterial(loot.id());
+                if (material != null && !material.isAir()) {
+                    int remaining = loot.amount();
+                    while (remaining > 0) {
+                        int size = Math.min(Math.max(1, material.getMaxStackSize()), remaining);
+                        stacks.add(new ItemStack(material, size));
+                        remaining -= size;
+                    }
                 }
             }
         }

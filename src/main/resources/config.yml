@@ -94,6 +94,12 @@ ghast:
   skills:
     enabled: true        # false = riding a Ghast no longer triggers any skills
     attack-skills: true  # false = keep only the speed boost and shield; do not release Fireball Burst / Explosion Impact
+  # Purchasable Nitro Boost for a team Ghast (bought from the ghast shop): price / duration limit / cooldown / speed multiplier
+  nitro-boost:
+    price: '5E'
+    duration-seconds: 10
+    cooldown-seconds: 30
+    speed-multiplier: 1.8
 
 # Join: minimum number of players required to start a game's countdown (rule: at least 4 players)
 join:

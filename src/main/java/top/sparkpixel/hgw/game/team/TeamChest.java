@@ -1,20 +1,30 @@
 package top.sparkpixel.hgw.game.team;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
+import top.sparkpixel.hgw.HappyGhastWar;
+import top.sparkpixel.hgw.arena.Arena;
 import top.sparkpixel.hgw.util.Text;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,6 +36,9 @@ public class TeamChest implements Listener {
     // Stores currently open GUIs for easier cleanup
     private final Map<UUID, Team> openInventories = new ConcurrentHashMap<>();
 
+    // Map chest blocks registered as team chests (/gw admin addchest team)
+    private final Set<Location> blockLocations = ConcurrentHashMap.newKeySet();
+
     public TeamChest() {
     }
 
@@ -35,6 +48,52 @@ public class TeamChest implements Listener {
     public TeamChest(org.bukkit.plugin.java.JavaPlugin plugin) {
         if (plugin != null && plugin.isEnabled()) {
             org.bukkit.Bukkit.getPluginManager().registerEvents(this, plugin);
+        }
+    }
+
+    /** Replace the set of physical blocks that act as team chests (loaded from the arena's team-tier chest entries) */
+    public void setBlockLocations(Collection<Location> locations) {
+        blockLocations.clear();
+        if (locations == null) return;
+        for (Location location : locations) {
+            if (location != null && location.getWorld() != null) {
+                blockLocations.add(location.toBlockLocation());
+            }
+        }
+    }
+
+    public boolean isBlockLocation(Location location) {
+        return location != null && blockLocations.contains(location.toBlockLocation());
+    }
+
+    @EventHandler
+    public void onTeamChestInteract(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK || !event.hasBlock()) {
+            return;
+        }
+        Block block = event.getClickedBlock();
+        if (block == null || !isBlockLocation(block.getLocation())) {
+            return;
+        }
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        Arena arena = HappyGhastWar.getArenas().get(player.getWorld().getName());
+        if (arena == null) {
+            return;
+        }
+        Team team = arena.getPlayerTeam(player);
+        if (team == null || !team.getPlayers().contains(player)) {
+            Text.send(player, "<red>只有队伍成员才能使用队伍箱！");
+            return;
+        }
+        openTeamChest(player, team);
+    }
+
+    @EventHandler
+    public void onTeamChestBreak(BlockBreakEvent event) {
+        if (isBlockLocation(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+            Text.send(event.getPlayer(), "<red>队伍箱不能破坏！");
         }
     }
 
@@ -203,6 +262,7 @@ public class TeamChest implements Listener {
         });
         teamChests.clear();
         openInventories.clear();
+        blockLocations.clear();
     }
 }
 

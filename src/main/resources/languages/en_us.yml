@@ -188,6 +188,7 @@ game:
   party-too-large: '<red>Party is too large!'
   party-not-enough-space: "<red>This game does not have enough space for your entire party"
   airdrop-warning: '<red><bold>[AIRDROP]<reset> Airdrop incoming near <yellow>{x}, {y}, {z}<red>!'
+  airdrop-expired: '<red><bold>[AIRDROP]<reset> The unopened airdrop exploded and disappeared!'
   neutral-zone-mining: '<yellow>Neutral Vein > {0}{1} Team <gray>is mining the neutral vein!'
   private-zone-locked: '<red>This is {0}{1} Team<red>''s territory resource. You cannot mine it!'
   kill-streak-2: '{0}{1} <gray>just got a <white>Double Kill<gray>!'
@@ -473,6 +474,13 @@ rules:
     craft-need: '<red>You need {0} template shards (you have {1})'
     craft-done: '<green>Crafted: <yellow>{item}'
     maxed: '<gray>Already at the highest level'
+    nitro-name: '<yellow>Nitro Boost'
+    nitro-lore: '<gray>Greatly speeds up your Ghast for {0} seconds'
+    nitro-active: '<gray>Nitro Boost is active'
+    nitro-cooldown: '<gray>Cooldown: <yellow>{0}<gray> seconds'
+    nitro-used: '<green>Nitro Boost activated! Lasts {0} seconds'
+    nitro-ended: '<gray>Nitro Boost ended'
+    nitro-not-yours: '<red>You can only boost your own team''s Ghast'
   extra:
     arrow_maker:
       name: '<yellow>Arrow Maker'
@@ -556,6 +564,8 @@ rules:
     off: '<green>The match has been resumed'
   spectator:
     join: '<yellow>Your team has been eliminated: you are now spectating. Use <green>/gw leave <yellow>to leave'
+    admin-join: '<green>You joined as an admin spectator. Use /gw leave to exit'
+    admin-fail: '<red>Unable to spectate: the match is not running or you are already in it'
   preview:
     item-name: '<yellow>Shop Preview / Rules'
     item-lore:

@@ -108,6 +108,10 @@ public final class RuleConfig {
     private boolean ghastDeathServerBroadcast = true;
     private boolean ghastSkillsEnabled = true;
     private boolean ghastAttackSkills = true;
+    private Cost nitroBoostPrice = Cost.parse("5E");
+    private int nitroBoostDurationSeconds = 10;
+    private int nitroBoostCooldownSeconds = 30;
+    private double nitroBoostSpeedMultiplier = 1.8;
     private int respawnDelaySeconds = 3;
 
     public RuleConfig(HappyGhastWar plugin) {
@@ -250,6 +254,11 @@ public final class RuleConfig {
         // ---- ghast skills (Rules 10.2: the harness only enhances mobility; fireballs / explosions are legacy gameplay outside the rules and keep the old behavior by default)
         this.ghastSkillsEnabled = config.getBoolean("ghast.skills.enabled", true);
         this.ghastAttackSkills = config.getBoolean("ghast.skills.attack-skills", true);
+        Cost nitroPrice = parseCost("ghast.nitro-boost.price", config.getString("ghast.nitro-boost.price", "5E"));
+        this.nitroBoostPrice = nitroPrice == null ? Cost.parse("5E") : nitroPrice;
+        this.nitroBoostDurationSeconds = Math.max(1, config.getInt("ghast.nitro-boost.duration-seconds", 10));
+        this.nitroBoostCooldownSeconds = Math.max(0, config.getInt("ghast.nitro-boost.cooldown-seconds", 30));
+        this.nitroBoostSpeedMultiplier = Math.max(1.0, config.getDouble("ghast.nitro-boost.speed-multiplier", 1.8));
     }
 
     private Cost parseCost(String path, String raw) {
@@ -416,7 +425,7 @@ public final class RuleConfig {
 
     /** Per-player carry limit (0 = unlimited); Rules §7.2 "must not be brought back to spawn and stockpiled infinitely" */
     public int carryLimit(Currency currency) {
-        return carryLimits.getOrDefault(currency, 0);
+        return currency == null ? 0 : carryLimits.getOrDefault(currency, 0);
     }
 
     public boolean isNetherite() {
@@ -508,5 +517,25 @@ public final class RuleConfig {
     /** Whether to keep fireball bursts / explosion blasts (when false, only the speed boost and shield remain) */
     public boolean isGhastAttackSkills() {
         return ghastAttackSkills;
+    }
+
+    /** Nitro Boost price (purchased from the ghast shop) */
+    public Cost nitroBoostPrice() {
+        return nitroBoostPrice;
+    }
+
+    /** Nitro Boost duration in seconds (time limit of one activation) */
+    public int nitroBoostDurationSeconds() {
+        return nitroBoostDurationSeconds;
+    }
+
+    /** Nitro Boost cooldown in seconds after an activation ends */
+    public int nitroBoostCooldownSeconds() {
+        return nitroBoostCooldownSeconds;
+    }
+
+    /** Nitro Boost movement speed multiplier */
+    public double nitroBoostSpeedMultiplier() {
+        return nitroBoostSpeedMultiplier;
     }
 }

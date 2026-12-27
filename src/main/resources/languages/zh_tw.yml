@@ -182,6 +182,7 @@ game:
   party-too-large: '<red>隊伍規模過大！'
   party-not-enough-space: "<red>當前遊戲沒有足夠的空間容納你的整個隊伍"
   airdrop-warning: '<red><bold>【空投警報】<reset> 空投即將降落的 <yellow>{x}, {y}, {z}<red> 附近！'
+  airdrop-expired: '<red><bold>【空投】<reset> 空投已爆炸！'
   neutral-zone-mining: '<yellow>中立礦脈 > {0}{1}隊 <gray>正在開採中立礦脈！'
   private-zone-locked: '<red>這是 {0}{1}隊 <red>的領地資源，你不能開採！'
   kill-streak-2: '{0}{1} <gray>完成了 <white>雙殺<gray>！'
@@ -467,6 +468,13 @@ rules:
     craft-need: '<red>需要 {0} 個範本碎片（你有 {1} 個）'
     craft-done: '<green>合成得到: <yellow>{item}'
     maxed: '<gray>已經達到最高等級'
+    nitro-name: '<yellow>氮氣加速'
+    nitro-lore: '<gray>讓本隊樂魂大幅加速，持續 {0} 秒'
+    nitro-active: '<gray>氮氣加速生效中'
+    nitro-cooldown: '<gray>冷卻中：<yellow>{0}<gray> 秒'
+    nitro-used: '<green>氮氣加速啟動！持續 {0} 秒'
+    nitro-ended: '<gray>氮氣加速結束'
+    nitro-not-yours: '<red>只能強化本隊的樂魂'
   extra:
     arrow_maker:
       name: '<yellow>製箭'
@@ -550,6 +558,8 @@ rules:
     off: '<green>比賽已解除凍結'
   spectator:
     join: '<yellow>你的隊伍已被淘汰，已進入觀戰。使用 <green>/gw leave <yellow>離開'
+    admin-join: '<green>你已以管理員身分旁觀本局遊戲，使用 /gw leave 離開'
+    admin-fail: '<red>無法旁觀：對局不在進行中，或你已在該對局/旁觀中'
   preview:
     item-name: '<yellow>商店預覽 / 玩法規則'
     item-lore:

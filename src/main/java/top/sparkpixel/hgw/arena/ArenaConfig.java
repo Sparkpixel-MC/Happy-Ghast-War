@@ -64,6 +64,23 @@ public class ArenaConfig {
         }
     }
 
+    /**
+     * Re-read the arena yml from disk without saving the in-memory copy first,
+     * so manual edits made to the file are picked up (/gw admin reloadarena).
+     */
+    public void reloadFromDisk(){
+        if (config == null || file == null){
+            return;
+        }
+        try {
+            config.load(file);
+            logger.info("Successfully reloaded Arena " + name + " from disk");
+        } catch (InvalidConfigurationException | IOException e) {
+            logger.severe("Failed to reload Arena "+name + " from disk: " + e.getMessage());
+            throw new RuntimeException(e);
+        }
+    }
+
     public void init(String name, World world){
         config.set("name",name);
         config.set("worldName",world.getName());
@@ -259,7 +276,8 @@ public class ArenaConfig {
     public void removeChest(Location location){
         String loc = String.format("%s,%s,%s,%s",location.getWorld().getName(),location.getX(),location.getY(),location.getZ());
         List<String> list = config.getStringList("chests");
-        list.remove(loc);
+        // Entries may carry a tier suffix (",normal" / ",rare" / ",center" / ",team"); match the location prefix
+        list.removeIf(entry -> entry.equals(loc) || entry.startsWith(loc + ","));
         config.set("chests",list);
 
         reload();

@@ -81,8 +81,13 @@ public final class EconomyService {
         if (material == null) {
             return null;
         }
+        String upper = material.toUpperCase(java.util.Locale.ROOT);
+        // The template shard payload uses the vanilla amethyst shard material name
+        if (Currency.TEMPLATE_SHARD.material().equals(upper)) {
+            return Currency.TEMPLATE_SHARD;
+        }
         for (Currency currency : Currency.values()) {
-            if (currency != Currency.TEMPLATE_SHARD && currency.material().equals(material.toUpperCase(java.util.Locale.ROOT))) {
+            if (currency != Currency.TEMPLATE_SHARD && currency.material().equals(upper)) {
                 return currency;
             }
         }

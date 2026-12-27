@@ -59,6 +59,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -86,7 +87,11 @@ public class Arena {
 
     // Airdrop-related
     private static final int AIRDROP_INTERVAL = 180; // 3 minutes (180 seconds)
+    private static final int AIRDROP_EXPIRE_SECONDS = 60; // unopened crates expire (explode and disappear) after 60 seconds
     private final List<Location> activeAirdrops = new ArrayList<>();
+    private final Map<Location, BukkitTask> airdropExpiryTasks = new HashMap<>();
+    /** Glass support blocks placed below airdrop crates (removed together with the crate) */
+    private final Set<Location> airdropGlassBlocks = new HashSet<>();
 
     /** Floating airdrop crate name (MiniMessage tags) */
     public static final String AIRDROP_LABEL = "<gold><bold>空投补给箱";
@@ -428,6 +433,34 @@ public class Arena {
         Text.send(player, ghastWar.getLanguage(player).getContent("rules.spectator.join"));
     }
 
+    /**
+     * Admin spectator: joins the running match as an invisible spectator (spectator mode = cannot be attacked or seen by players)
+     * and receives the in-game scoreboard and HUD. Leave with /gw leave.
+     *
+     * @return whether the player entered spectating
+     */
+    public boolean enterAdminSpectator(Player player) {
+        if (player == null || !player.isOnline()) {
+            return false;
+        }
+        if (world == null || status != GameStatus.PLAYING) {
+            return false;
+        }
+        if (players.contains(player) || spectators.contains(player)) {
+            return false;
+        }
+        player.getInventory().clear();
+        player.setGlowing(false);
+        player.setGameMode(org.bukkit.GameMode.SPECTATOR);
+        player.teleport(spectatorSpawn());
+        spectators.add(player);
+        gameScoreboard.createScoreboard(player);
+        ghastWar.hud().show(player);
+        ghastWar.hud().update(player, hudModel(player));
+        Text.send(player, ghastWar.getLanguage(player).getContent("rules.spectator.admin-join"));
+        return true;
+    }
+
     /** Spectator spawn: above the arena */
     public Location spectatorSpawn() {
         Location center = arenaConfig.getCenter();
@@ -626,6 +659,76 @@ public class Arena {
             return;
         }
         ghastWar.lifecycle().applyGameRules(world, arenaConfig.isPvpEnabled());
+    }
+
+    /**
+     * Whether an admin is currently editing this arena (/gw admin edit): the world is open, the arena is disabled,
+     * and the editing admin can build freely until /gw admin endedit publishes the template.
+     */
+    private boolean editing;
+
+    public boolean isEditing() {
+        return editing;
+    }
+
+    /**
+     * Enter edit mode: disable the arena, open its world from the template (if not already open),
+     * teleport the admin to the arena center in creative mode and give build access.
+     *
+     * @return future resolving to whether the arena entered edit mode (false if a match/waiting players are present or the world failed to open)
+     */
+    public CompletableFuture<Boolean> enterEdit(Player admin) {
+        if (admin == null || !admin.isOnline()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (status != GameStatus.WAIT || isRunning() || !players.isEmpty() || !spectators.isEmpty()) {
+            return CompletableFuture.completedFuture(false);
+        }
+        top.sparkpixel.hgw.lifecycle.WorldLifecycleService.Phase phase = ghastWar.lifecycle().phase(worldName);
+        if (phase != top.sparkpixel.hgw.lifecycle.WorldLifecycleService.Phase.OPEN
+                && phase != top.sparkpixel.hgw.lifecycle.WorldLifecycleService.Phase.CLOSED) {
+            return CompletableFuture.completedFuture(false);
+        }
+        enable = false;
+        return ensureWorldOpen().thenApply(v -> {
+            if (!isWorldOpen() || world == null) {
+                return false;
+            }
+            Location target = arenaConfig.getCenter();
+            if (target == null || target.getWorld() == null || !target.getWorld().equals(world)) {
+                target = world.getSpawnLocation();
+            }
+            admin.teleport(target);
+            admin.setGameMode(org.bukkit.GameMode.CREATIVE);
+            editing = true;
+            sendRefreshMessage();
+            return true;
+        });
+    }
+
+    /**
+     * Finish edit mode: publish the current world as the template, send the editing admin back to the lobby,
+     * and re-enable the arena. In waiting-world mode the world is closed (reopened from the template on the next match).
+     *
+     * @return whether the template was published successfully
+     */
+    public boolean finishEdit(Player admin) {
+        if (!editing) {
+            return false;
+        }
+        if (!backupWorld()) {
+            return false;
+        }
+        editing = false;
+        if (admin != null && admin.isOnline()) {
+            ghastWar.sendToLobby(admin);
+        }
+        enable = true;
+        if (ghastWar.isWaitingMode()) {
+            closeWorldAndIdle();
+        }
+        sendRefreshMessage();
+        return true;
     }
 
     /** Ensure the world is open (on legacy-mode startup / reopening after a game ends). Callback runs on the main thread. */
@@ -1023,6 +1126,10 @@ public class Arena {
         }
         if (!enable) {
             Text.send(player, "<red>该游戏已禁用!");
+            return false;
+        }
+        if (spectators.contains(player)) {
+            Text.send(player, "<red>你正在旁观此游戏，请先使用 /gw leave 离开！");
             return false;
         }
         if (!arenaConfig.getMissingSetup().isEmpty()) {
@@ -1638,7 +1745,13 @@ public class Arena {
 
     /** Players participating in the game who should see the HUD */
     public Collection<Player> hudAudience() {
-        return new ArrayList<>(players);
+        List<Player> audience = new ArrayList<>(players);
+        for (Player spectator : spectators) {
+            if (!audience.contains(spectator)) {
+                audience.add(spectator);
+            }
+        }
+        return audience;
     }
 
     /** Build a HUD snapshot for a player */
@@ -2083,6 +2196,12 @@ public class Arena {
         world.spawnParticle(Particle.GLOW, location, 20, 1, 1, 1, 0);
 
         Block block = location.getBlock();
+        // Place a glass block below the crate so it always has support (prevents the chest from being dropped/broken)
+        Block below = block.getRelative(org.bukkit.block.BlockFace.DOWN);
+        if (!below.getType().isSolid()) {
+            below.setType(Material.GLASS);
+            airdropGlassBlocks.add(below.getLocation());
+        }
         block.setType(Material.CHEST);
         if (block.getState() instanceof Chest chest) {
             chest.getPersistentDataContainer().set(HappyGhastWar.airdropKey, PersistentDataType.BYTE, (byte) 1);
@@ -2097,7 +2216,51 @@ public class Arena {
         label.setShadowed(true);
         ghastWar.lifecycle().tags().tag(label, worldName);
 
-        activeAirdrops.add(block.getLocation());
+        final Location chestLocation = block.getLocation();
+        activeAirdrops.add(chestLocation);
+        // Unopened crates expire: broadcast "空投已爆炸" and remove the crate without dropping its contents
+        BukkitTask expiry = tasks.runTaskLater(() -> {
+            airdropExpiryTasks.remove(chestLocation);
+            if (!activeAirdrops.contains(chestLocation)) return;
+            Block current = chestLocation.getBlock();
+            if (!(current.getType() == Material.CHEST
+                    && current.getState() instanceof Chest chest
+                    && chest.getPersistentDataContainer().has(HappyGhastWar.airdropKey, PersistentDataType.BYTE))) {
+                activeAirdrops.remove(chestLocation);
+                return;
+            }
+            for (Player player : world.getPlayers()) {
+                Text.send(player, ghastWar.getLanguage(player).getContent("game.airdrop-expired"));
+            }
+            world.spawnParticle(Particle.EXPLOSION_EMITTER, chestLocation.clone().add(0.5, 0.5, 0.5), 1);
+            SoundUtil.playAt(world, chestLocation, "airdrop-expire", Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 1.0f);
+            chest.getInventory().clear();
+            removeAirdrop(chestLocation, null);
+            removeAirdropLabel(chestLocation);
+        }, AIRDROP_EXPIRE_SECONDS * 20L);
+        airdropExpiryTasks.put(chestLocation, expiry);
+    }
+
+    /** Remove the floating label above an airdrop crate location */
+    private void removeAirdropLabel(Location blockLocation) {
+        if (blockLocation == null || blockLocation.getWorld() == null) return;
+        for (Entity entity : blockLocation.getWorld().getNearbyEntities(blockLocation.clone().add(0.5, 1.2, 0.5), 3, 3, 3)) {
+            if (entity instanceof TextDisplay textDisplay && AIRDROP_LABEL_TEXT.equals(textDisplay.text())) {
+                entity.remove();
+            }
+        }
+    }
+
+    /** Remove the glass support block below an airdrop crate if it was placed by the airdrop system */
+    private void removeAirdropGlass(Location chestLocation) {
+        if (chestLocation == null) return;
+        Location below = chestLocation.clone().subtract(0, 1, 0);
+        if (airdropGlassBlocks.remove(below)) {
+            Block block = below.getBlock();
+            if (block.getType() == Material.GLASS) {
+                block.setType(Material.AIR);
+            }
+        }
     }
 
     /** Remove the airdrop crate and its floating name */
@@ -2106,6 +2269,10 @@ public class Arena {
             label.remove();
         }
         if (blockLocation == null) return;
+        BukkitTask expiry = airdropExpiryTasks.remove(blockLocation);
+        if (expiry != null) {
+            expiry.cancel();
+        }
         Block block = blockLocation.getBlock();
         if (block.getType() == Material.CHEST
                 && block.getState() instanceof Chest chest
@@ -2120,26 +2287,50 @@ public class Arena {
             chest.update();
             block.setType(Material.AIR);
         }
+        removeAirdropGlass(blockLocation);
         activeAirdrops.remove(blockLocation);
     }
 
-    /** Fill the airdrop crate (high-tier supplies + real enchanted books) */
+    /** Fill the airdrop crate (rich high-tier supplies + real enchanted gear and books) */
     private void fillAirdropChest(org.bukkit.inventory.Inventory inventory) {
         Random random = new Random();
-        ItemStack[] airdropItems = new ItemStack[]{
-                new ItemStack(Material.NETHERITE_INGOT, random.nextInt(2) + 1),
-                createRandomEnchantedBook(random),
-                new ItemStack(Material.GOLDEN_APPLE, random.nextInt(2) + 1),
-                new ItemStack(Material.EXPERIENCE_BOTTLE, random.nextInt(8) + 4),
-                new ItemStack(Material.GOLD_INGOT, random.nextInt(8) + 4),
-                new ItemStack(Material.DIAMOND, random.nextInt(3) + 1),
-                new ItemStack(Material.IRON_INGOT, random.nextInt(12) + 8)
-        };
+        List<ItemStack> airdropItems = new ArrayList<>();
+        airdropItems.add(new ItemStack(Material.NETHERITE_INGOT, random.nextInt(3) + 1));
+        airdropItems.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, 1));
+        airdropItems.add(new ItemStack(Material.GOLDEN_APPLE, random.nextInt(3) + 2));
+        airdropItems.add(new ItemStack(Material.DIAMOND, random.nextInt(4) + 3));
+        airdropItems.add(new ItemStack(Material.WIND_CHARGE, random.nextInt(5) + 4));
+        airdropItems.add(new ItemStack(Material.EXPERIENCE_BOTTLE, random.nextInt(9) + 8));
+        airdropItems.add(new ItemStack(Material.GOLD_BLOCK, random.nextInt(3) + 1));
+        airdropItems.add(new ItemStack(Material.IRON_INGOT, random.nextInt(13) + 8));
+        airdropItems.add(enchantedItem(Material.DIAMOND_SWORD, Map.of(
+                Enchantment.SHARPNESS, 4, Enchantment.UNBREAKING, 3)));
+        airdropItems.add(enchantedItem(Material.DIAMOND_PICKAXE, Map.of(
+                Enchantment.EFFICIENCY, 4, Enchantment.UNBREAKING, 3)));
+        airdropItems.add(enchantedItem(Material.DIAMOND_CHESTPLATE, Map.of(
+                Enchantment.PROTECTION, 4, Enchantment.UNBREAKING, 3)));
+        airdropItems.add(createRandomEnchantedBook(random));
+        airdropItems.add(createRandomEnchantedBook(random));
+        if (random.nextInt(100) < 50) {
+            airdropItems.add(new ItemStack(Material.TOTEM_OF_UNDYING, 1));
+        }
+        Collections.shuffle(airdropItems, random);
         for (ItemStack item : airdropItems) {
             if (inventory.firstEmpty() != -1) {
                 inventory.addItem(item);
             }
         }
+    }
+
+    /** Create an enchanted item with the given enchantments */
+    private ItemStack enchantedItem(Material material, Map<Enchantment, Integer> enchants) {
+        ItemStack item = new ItemStack(material);
+        item.editMeta(meta -> {
+            for (Map.Entry<Enchantment, Integer> entry : enchants.entrySet()) {
+                meta.addEnchant(entry.getKey(), entry.getValue(), true);
+            }
+        });
+        return item;
     }
 
     /** Create a randomly enchanted book with real enchantments */
@@ -2167,13 +2358,26 @@ public class Arena {
     /** Remove the record after a player opens the airdrop */
     public void consumeAirdrop(Location blockLocation) {
         activeAirdrops.remove(blockLocation);
+        BukkitTask expiry = airdropExpiryTasks.remove(blockLocation);
+        if (expiry != null) {
+            expiry.cancel();
+        }
     }
 
     /** Clean up the airdrop system: stop scheduling, remove landed crates and labels */
     public void cleanupAirdropSystem() {
         stopAirdropTask();
+        for (BukkitTask task : new ArrayList<>(airdropExpiryTasks.values())) {
+            if (task != null) {
+                task.cancel();
+            }
+        }
+        airdropExpiryTasks.clear();
         for (Location location : new ArrayList<>(activeAirdrops)) {
-            if (location.getWorld() == null || Bukkit.getWorld(worldName) == null) continue;
+            if (location.getWorld() == null || Bukkit.getWorld(worldName) == null) {
+                removeAirdropGlass(location);
+                continue;
+            }
             Block block = location.getBlock();
             if (block.getType() == Material.CHEST
                     && block.getState() instanceof Chest chest
@@ -2183,12 +2387,20 @@ public class Arena {
                 chest.update();
                 block.setType(Material.AIR);
             }
+            removeAirdropGlass(location);
             for (Entity entity : location.getWorld().getNearbyEntities(location.clone().add(0.5, 1, 0.5), 2, 2, 2)) {
                 if (entity instanceof TextDisplay textDisplay && ghastWar.lifecycle().tags().isOwned(textDisplay)) {
                     entity.remove();
                 }
             }
         }
+        for (Location glass : new ArrayList<>(airdropGlassBlocks)) {
+            Block block = glass.getBlock();
+            if (block.getType() == Material.GLASS) {
+                block.setType(Material.AIR);
+            }
+        }
+        airdropGlassBlocks.clear();
         activeAirdrops.clear();
     }
 }

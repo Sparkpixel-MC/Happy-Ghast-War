@@ -182,6 +182,7 @@ game:
   party-too-large: '<red>Отряд слишком большой!'
   party-not-enough-space: "<red>В этой игре недостаточно места для всего вашего отряда"
   airdrop-warning: '<red><bold>[АИРДРОП]<reset> Снабжение скоро упадёт рядом с <yellow>{x}, {y}, {z}<red>!'
+  airdrop-expired: '<red><bold>[АВИАСБРОС]<reset> Неоткрытый груз взорвался и исчез!'
   neutral-zone-mining: '<yellow>Нейтральная жила > {0}{1} команда <gray>добывает нейтральную жилу!'
   private-zone-locked: '<red>Это территориальный ресурс команды {0}{1}<red>! Вы не можете его добывать!'
   kill-streak-2: '{0}{1} <gray>совершает <white>двойное убийство<gray>!'
@@ -464,6 +465,13 @@ rules:
     craft-need: '<red>Нужно {0} осколков шаблона (у вас {1})'
     craft-done: '<green>Получено: <yellow>{item}'
     maxed: '<gray>Уже максимальный уровень'
+    nitro-name: '<yellow>Нитро-ускорение'
+    nitro-lore: '<gray>Сильно ускоряет вашего Гаста на {0} секунд'
+    nitro-active: '<gray>Нитро-ускорение активно'
+    nitro-cooldown: '<gray>Перезарядка: <yellow>{0}<gray> сек.'
+    nitro-used: '<green>Нитро-ускорение запущено! Длится {0} секунд'
+    nitro-ended: '<gray>Нитро-ускорение завершено'
+    nitro-not-yours: '<red>Вы можете усилить только Гаста своей команды'
   extra:
     arrow_maker:
       name: '<yellow>Изготовитель стрел'
@@ -547,6 +555,8 @@ rules:
     off: '<green>Матч возобновлён'
   spectator:
     join: '<yellow>Ваша команда выбыла: вы наблюдатель. Используйте <green>/gw leave <yellow>, чтобы выйти'
+    admin-join: '<green>Вы присоединились как наблюдатель-админ. Выйти: /gw leave'
+    admin-fail: '<red>Нельзя наблюдать: матч не идёт или вы уже в нём'
   preview:
     item-name: '<yellow>Просмотр магазина / Правила'
     item-lore:

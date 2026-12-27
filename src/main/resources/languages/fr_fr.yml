@@ -182,6 +182,7 @@ game:
   party-too-large: '<red>L''équipe est trop grande !'
   party-not-enough-space: "<red>Ce jeu n''a pas assez d''espace pour toute votre équipe"
   airdrop-warning: '<red><bold>[AIRDROP]<reset> Un largage arrive près de <yellow>{x}, {y}, {z}<red> !'
+  airdrop-expired: '<red><bold>[AIRDROP]<reset> Le largage non ouvert a explosé et disparu !'
   neutral-zone-mining: '<yellow>Veine Neutre > {0}{1} Équipe <gray>exploite la veine neutre !'
   private-zone-locked: '<red>Ceci est la ressource du territoire de {0}{1} Équipe<red> ! Vous ne pouvez pas l''extraire !'
   kill-streak-2: '{0}{1} <gray>vient de réaliser un <white>double meurtre<gray> !'
@@ -464,6 +465,13 @@ rules:
     craft-need: '<red>Il faut {0} éclats de modèle (vous en avez {1})'
     craft-done: '<green>Obtenu : <yellow>{item}'
     maxed: '<gray>Déjà au niveau maximal'
+    nitro-name: '<yellow>Boost nitro'
+    nitro-lore: '<gray>Accélère fortement votre Ghast pendant {0} secondes'
+    nitro-active: '<gray>Boost nitro actif'
+    nitro-cooldown: '<gray>Recharge : <yellow>{0}<gray> secondes'
+    nitro-used: '<green>Boost nitro activé ! Dure {0} secondes'
+    nitro-ended: '<gray>Boost nitro terminé'
+    nitro-not-yours: '<red>Vous ne pouvez booster que le Ghast de votre équipe'
   extra:
     arrow_maker:
       name: '<yellow>Fabriqueur de flèches'
@@ -547,6 +555,8 @@ rules:
     off: '<green>La partie a repris'
   spectator:
     join: '<yellow>Votre équipe a été éliminée : vous êtes désormais spectateur. Utilisez <green>/gw leave <yellow>pour partir'
+    admin-join: '<green>Vous avez rejoint en tant que spectateur admin. Utilisez /gw leave pour quitter'
+    admin-fail: '<red>Impossible de regarder : la partie ne tourne pas ou vous y êtes déjà'
   preview:
     item-name: '<yellow>Aperçu de la boutique / Règles'
     item-lore:

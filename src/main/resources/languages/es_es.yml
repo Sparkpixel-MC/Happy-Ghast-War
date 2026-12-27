@@ -182,6 +182,7 @@ game:
   party-too-large: '<red>¡El grupo es demasiado grande!'
   party-not-enough-space: "<red>Este juego no tiene suficiente espacio para todo tu grupo"
   airdrop-warning: '<red><bold>[AIRDROP]<reset> ¡Suministro aéreo entrando cerca de <yellow>{x}, {y}, {z}<red>!'
+  airdrop-expired: '<red><bold>[AIRDROP]<reset> ¡El lanzamiento sin abrir explotó y desapareció!'
   neutral-zone-mining: '<yellow>Veta Neutral > {0}{1} Equipo <gray>está minando la veta neutral!'
   private-zone-locked: '<red>¡Este es el recurso del territorio de {0}{1} Equipo<red>! ¡No puedes minarlo!'
   kill-streak-2: '{0}{1} <gray>acaba de lograr un <white>doble asesinato<gray>!'
@@ -464,6 +465,13 @@ rules:
     craft-need: '<red>Necesitas {0} fragmentos de plantilla (tienes {1})'
     craft-done: '<green>Obtienes: <yellow>{item}'
     maxed: '<gray>Ya está en el nivel máximo'
+    nitro-name: '<yellow>Turbo nitro'
+    nitro-lore: '<gray>Aumenta mucho la velocidad de tu Ghast durante {0} segundos'
+    nitro-active: '<gray>Turbo nitro activo'
+    nitro-cooldown: '<gray>Recarga: <yellow>{0}<gray> segundos'
+    nitro-used: '<green>¡Turbo nitro activado! Dura {0} segundos'
+    nitro-ended: '<gray>Turbo nitro terminado'
+    nitro-not-yours: '<red>Solo puedes potenciar el Ghast de tu propio equipo'
   extra:
     arrow_maker:
       name: '<yellow>Fabricador de flechas'
@@ -547,6 +555,8 @@ rules:
     off: '<green>La partida se ha reanudado'
   spectator:
     join: '<yellow>Tu equipo ha sido eliminado: ahora eres espectador. Usa <green>/gw leave <yellow>para salir'
+    admin-join: '<green>Te uniste como espectador admin. Usa /gw leave para salir'
+    admin-fail: '<red>No se puede espectar: la partida no está en curso o ya estás dentro'
   preview:
     item-name: '<yellow>Vista previa de la tienda / Reglas'
     item-lore:

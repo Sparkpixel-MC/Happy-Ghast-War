@@ -395,6 +395,37 @@ public final class HappyGhastWar extends JavaPlugin {
     }
 
     /**
+     * Reload arena yml files from disk (used by /gw admin reloadarena). A null/blank argument reloads every registered arena;
+     * otherwise a single arena is matched by world name or display name. Does not touch matches in progress.
+     *
+     * @return world names of the arenas that were reloaded (empty if the target was not found)
+     */
+    public List<String> reloadArenaConfigs(String arenaArg) {
+        List<String> reloaded = new ArrayList<>();
+        if (arenaArg == null || arenaArg.isBlank()) {
+            for (Arena arena : arenas.values()) {
+                arena.getArenaConfig().reloadFromDisk();
+                reloaded.add(arena.getWorldName());
+            }
+            return reloaded;
+        }
+        Arena target = arenas.get(arenaArg);
+        if (target == null) {
+            for (Arena arena : arenas.values()) {
+                if (arena.getName() != null && arena.getName().equalsIgnoreCase(arenaArg)) {
+                    target = arena;
+                    break;
+                }
+            }
+        }
+        if (target != null) {
+            target.getArenaConfig().reloadFromDisk();
+            reloaded.add(target.getWorldName());
+        }
+        return reloaded;
+    }
+
+    /**
      * Modify keys related to the rules system in config.yml and apply them immediately (used by admin commands such as settemplateprice / setuplimit).
      */
     public void updateRuleConfig(java.util.function.Consumer<org.bukkit.configuration.file.FileConfiguration> change) {
