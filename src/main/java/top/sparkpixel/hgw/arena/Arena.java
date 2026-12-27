@@ -1062,7 +1062,10 @@ public class Arena {
             }
             List<Player> allPlayersAfterJoin = new ArrayList<>(players);
             allPlayersAfterJoin.addAll(partyMembers);
-            if (!TeamDivider.canStartCountdown(allPlayersAfterJoin, activeTeamCount(allPlayersAfterJoin), partyManager)) {
+            // Only gate the join on the countdown-start condition once the roster could actually start a game;
+            // below min-players the arena is still filling up and must accept any valid join
+            if (allPlayersAfterJoin.size() >= minPlayers()
+                    && !TeamDivider.canStartCountdown(allPlayersAfterJoin, activeTeamCount(allPlayersAfterJoin), partyManager)) {
                 Text.send(player, ghastWar.getLanguage(player).getContent("game.party-not-enough-space"));
                 return false;
             }
@@ -1076,7 +1079,8 @@ public class Arena {
                 Text.send(player, ghastWar.getLanguage(player).getContent("commands.gameFull"));
                 return false;
             }
-            if (!TeamDivider.canStartCountdown(allPlayersAfterJoin, activeTeamCount(allPlayersAfterJoin), partyManager)) {
+            if (allPlayersAfterJoin.size() >= minPlayers()
+                    && !TeamDivider.canStartCountdown(allPlayersAfterJoin, activeTeamCount(allPlayersAfterJoin), partyManager)) {
                 Text.send(player, ghastWar.getLanguage(player).getContent("game.party-not-enough-space"));
                 return false;
             }
