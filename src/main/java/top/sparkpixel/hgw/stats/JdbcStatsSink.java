@@ -14,7 +14,7 @@ import java.util.logging.Logger;
  * <p>
  * Table schema: one row per player, with match-level fields repeated in each row so external systems can query directly by player.
  * The table creation statement is in {@code docs/sql/create_stats_table.sql}; with {@code auto-create-table: true} the table is created automatically on first open
- * (using portable types). The driver is provided by the server and is not bundled with this plugin.
+ * (using portable types). The PostgreSQL JDBC driver is shaded into the plugin jar, so no extra jar is needed on the server.
  * <p>
  * This class's connection parameters come from the config; the password is stored only in the config file and is never written to logs.
  */
@@ -59,8 +59,13 @@ public final class JdbcStatsSink implements StatsSink {
 
     @Override
     public void open() throws Exception {
-        if (driverClass != null && !driverClass.isBlank()) {
-            Class.forName(driverClass);
+        String resolvedDriver = driverClass;
+        if ((resolvedDriver == null || resolvedDriver.isBlank())
+                && url != null && url.startsWith("jdbc:postgresql:")) {
+            resolvedDriver = "org.postgresql.Driver";
+        }
+        if (resolvedDriver != null && !resolvedDriver.isBlank()) {
+            Class.forName(resolvedDriver);
         }
         try (Connection connection = connect()) {
             if (autoCreateTable) {

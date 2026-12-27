@@ -1,172 +1,169 @@
 # Happy Ghast War
 
-A Paper 1.21.11 mini-game plugin built around the "Happy Ghast War" rules: protect your team's ghast, gather resources, upgrade your gear, and be the last team standing as the border keeps shrinking.
-It uses **AdvancedSlimePaper (ASP)** for world management and supports multiple concurrent arenas on one server, optional dedicated waiting worlds, and TAB scoreboard integration.
+A Paper 1.21.11 mini-game plugin: each team protects its Ghast, mines wood / coal / iron, buys gear and upgrade templates, and fights while the border closes in. Built on AdvancedSlimePaper (ASP) template worlds; supports multiple arenas, optional waiting worlds, party queues, BossBar HUD, replays and match statistics.
 
-> The rules in [GAME_RULES.md](GAME_RULES.md) are the single source of truth. Version `3.0.0` includes a lifecycle refactor and the gameplay systems implemented from the rule document:
-> the code has been compiled and unit-tested locally (development aid only), but **no runtime behavior has been verified on a real server yet**.
-> Do not use it on a production server until it has passed in-game verification.
-> Before going live, run every check in [docs/05-verification.md](docs/05-verification.md) and paste the real output back.
-> Items that still need your confirmation are listed in the "Items needing confirmation" section of [docs/SUMMARY.md](docs/SUMMARY.md).
+> **Current status**: compiled and unit-tested locally only — runtime behavior still needs in-game verification on a test server before production use.
 
-## ✨ Features
+## Requirements
 
-- 🐸 Ghast protection gameplay: each team has one ghast; losing all ghasts eliminates the team
-- 🗺️ Border shrinks in 6 stages (12 minutes by default, 200 → 50 blocks); out-of-bounds damage increases each stage, with a warning broadcast before each shrink
-- 🧱 Read-only template world lifecycle: in-game changes are never written back to the `.slime` template, and all entities created by the game are swept when a world closes
-- 🛒 Core shop: gear, materials, upgrade templates, and unique items (rule §7 price table; prices and per-team purchase limits are configurable by admins)
-- 🔨 Forge: apply upgrade templates to gear and enhance it tier by tier (separate routes for armor / melee / bow / crossbow / pickaxe / mace, rules §8–§9)
-- 🐎 Ghast harness: at most 2 per team, boosts movement speed, and higher tiers regenerate health (rule §10)
-- 📦 Three crate tiers (normal / rare / center) plus a per-team shared key; 3 template shards craft a random basic template (rules §7.2–§7.3)
-- 🪂 Unique items: catapult, rapid crossbow, teleport hook, heavy crossbow; each player can carry at most 1 at a time (rule §11)
-- 💀 Rule-based death drops: half of resources and shards drop, bound gear is kept, and unique items drop (rule §13)
-- 👥 Party system (a party joins the same waiting room together and is never split)
-- 🏆 One match statistics record per game (always written to JSONL, optional JDBC)
-- 🖥️ HUD: global timer, next border shrink countdown, team name/survival state, and victory text (built-in BossBar + action bar, or Custom Nameplates)
-- 🎬 Match replay: every match is recorded automatically; admins can replay it in an idle arena (custom compact file format)
-- 📊 Match statistics: each match is written to PostgreSQL, and players' lifetime totals are synced across game servers through Redis
-- 🩺 In-plugin self-checks: `/hgw doctor`, `/hgw selftest …`, runnable from the console and logged
+- Paper **1.21.11** server (AdvancedSlimePaper server jar recommended, since arena worlds are Slime templates)
+- Java **21**
+- Optional: TAB (tab list / scoreboard), Custom Nameplates (HUD backend)
+- PostgreSQL / Redis are **not required**; if enabled, the PostgreSQL JDBC driver is already bundled in the plugin jar and Redis uses the plugin's built-in client
 
-## 🚀 Quick Start
-
-### 1. Build
-
-JDK 21 is required. Use the Gradle Wrapper bundled in the repository (no separate Gradle / Maven installation needed):
+## Build
 
 ```bash
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-Output: `build/libs/HappyGhastWar-<version>.jar`; unit test report: `build/reports/tests/test/index.html`.
+The plugin jar is written to `build/libs/HappyGhastWar-<version>.jar`.
 
-### 2. Prepare the Server
+## Deployment Guide
 
-- Paper **1.21.11** (using the AdvancedSlimePaper server jar is recommended; it is a Paper fork)
-- AdvancedSlimePaper API (provided by the server; the plugin disables itself if it is missing)
-- TAB (optional), Custom Nameplates (optional, for the Nameplates HUD backend)
-- PostgreSQL JDBC driver (only when `stats.jdbc.enabled=true`): place the driver jar in the server root directory
-- Redis (only when `stats.redis.enabled=true`; used to sync lifetime player stats across game servers; the plugin implements the Redis protocol itself, so no extra driver is needed)
+### 1. Install the plugin
 
-### 3. Prepare the Map Template
+1. Put `HappyGhastWar-<version>.jar` into the server's `plugins/` folder.
+2. Start the server once, then stop it. This generates `plugins/HappyGhastWar/` with `config.yml`, `languages/` and `arenas/`.
+3. Make sure the `slime_worlds/` folder exists in the server root (ASP template directory; change `slime-worlds-folder` in `config.yml` if needed).
 
-Arena worlds come from Slime templates. The template directory defaults to `<server root>/slime_worlds/` (`config.yml` → `slime-worlds-folder`).
+### 2. Prepare the map template
 
-1. Import the map as `slime_worlds/<world-name>.slime` using AdvancedSlimePaper's built-in commands;
-2. Run `/gw admin create <world-name> <display-name>` to register the arena (this opens the world asynchronously);
-3. Complete the locations with `/gw admin setwait / setcenter / setradius / setspawn <team> / setghastspawn <team>`;
-4. After building, register crates with `/gw admin addchest [normal|rare|center]` (look at the chest), then run `/gw admin enable`.
+Arena worlds are loaded from Slime templates, never saved back.
 
-> **About polluted templates**: older versions saved live worlds back into the template, so existing `.slime` files may still contain leftover ghasts, furnaces, airdrop chests, or even blocks.
-> The new version sweeps leftover **entities** when loading a world, but **blocks and container contents** cannot be restored automatically—please re-import a clean map. See [docs/01-audit.md](docs/01-audit.md) for details.
+1. Import your map as `slime_worlds/<world-name>.slime` (for example `test.slime`). Use lowercase letters, digits, `_`, `-`, `.` or `/` for world names.
+2. Start the server and join as an OP.
+3. Run `/gw admin create <world-name> <display-name>`. The world opens and you are teleported into it in creative mode.
 
-### 4. Two Waiting Modes
+### 3. Configure the arena
 
-| Mode | Config | Description |
-|---|---|---|
-| legacy (default) | `waiting.enabled: false` | Wait points are inside each arena world; keeps the old behavior |
-| Waiting worlds | `waiting.enabled: true` | Players first enter dedicated `waiting_room_01/02/03` rooms (24 players each); existing rooms are filled first, and a new room opens only when all are full |
+Set the locations while standing at the target spot in the arena world:
 
-All waiting rooms are instances of the same map: import the waiting map as `slime_worlds/waiting_room.slime` (or set your template name in `waiting.clone-source`).
-This mode has not yet been verified on a real server, so it is disabled by default; set `waiting.enabled` to `true` after verifying it on a test server.
+```
+/gw admin setwait                     # waiting point (legacy waiting mode)
+/gw admin setcenter                   # border / airdrop / shrink center
+/gw admin setradius <blocks>          # initial border radius
+/gw admin settargetradius <blocks>    # final border radius
+/gw admin setspawn <TEAM>             # team spawn point, e.g. RED / BLUE
+/gw admin setghastspawn <TEAM>        # team Ghast spawn point
+/gw admin setghastamount <amount>     # Ghasts per team
+```
 
-## 🛠️ Commands
+Look at a chest and run `/gw admin addchest <type>` to register it:
+
+- `normal` / `rare` / `center` — supply crates (refilled on a timer; `center` is the richest)
+- `team` — shared team chest (stores/retrieves items shared by the whole team)
+- no argument uses `crates.default-tier`
+
+Use `/gw admin removechest` while looking at a registered chest to remove it.
+Other setup commands: `/gw admin addzone` / `removezone` for neutral resource zones, `/gw admin setlobby` for the lobby point.
+
+### 4. Edit or update an existing arena
+
+- To rebuild the map in-game: `/gw admin edit <world-name>` (auto-disables the arena, opens the world in creative mode, gives build access).
+- When finished: `/gw admin endedit <world-name>` — publishes the current world as the new `.slime` template and re-enables the arena.
+- To change `arenas/<world-name>.yml` by hand: edit the file, then run `/gw admin reloadarena <world-name>` (or `reloadarena` with no argument for all arenas).
+- `/gw admin backup <world-name>` publishes the current world as the template (arena must be disabled and empty).
+
+### 5. Enable the arena
+
+```
+/gw admin enable
+/gw admin reload        # reload plugin config / language / HUD / rules after config.yml edits
+```
+
+Enable the arena once at least two teams' spawn points, Ghast spawn points, center and waiting point are set. The arena is then joinable.
+
+### 6. Test a match
+
+1. Need at least `join.min-players` players (default 4) to start the countdown.
+2. Players run `/gw join` (or `/gw gui`).
+3. In game: right-click your Ghast or a furnace to open the core shop; right-click a Smithing Table to open the forge.
+4. Admin helpers:
+   - `/gw admin spectate [arena]` — invisible spectator with scoreboard/HUD (`/gw leave` to exit)
+   - `/gw admin endgame [arena] [team]`, `/gw admin resetgame <arena>`, `/gw admin freeze [on|off] <arena>`
+   - `/gw admin replay` — list/play recorded matches
+5. Run `/gw doctor` and `/gw selftest rules` to verify the setup.
+
+### 7. Optional: waiting worlds
+
+Default mode (`waiting.enabled: false`) keeps the waiting point inside each arena map. To use dedicated waiting rooms:
+
+1. Import the waiting room map as `slime_worlds/waiting_room.slime`.
+2. Set `waiting.enabled: true` in `config.yml` (rooms, capacity, countdown and unload delay are configurable there).
+3. `/gw admin reload`.
+
+### 8. Optional: statistics storage
+
+Match results are always written locally to `plugins/HappyGhastWar/stats/games-yyyy-MM.jsonl`.
+
+- **PostgreSQL**: set `stats.jdbc.enabled: true`, fill in `url` / `user` / `password` in `config.yml`. The PostgreSQL driver is bundled; leave `driver` empty for `jdbc:postgresql://...` URLs. The table is auto-created by default.
+- **Redis** (cross-server lifetime stats): set `stats.redis.enabled: true` and fill in host / port / password. No extra driver is needed (built-in RESP client).
+
+## Configuration Files
+
+| Path | Purpose |
+|---|---|
+| `plugins/HappyGhastWar/config.yml` | Economies, shop prices, crate settings, rules, HUD, waiting worlds, stats, replay |
+| `plugins/HappyGhastWar/languages/*.yml` | Messages (7 languages included; update existing server copies after upgrading) |
+| `plugins/HappyGhastWar/arenas/<world>.yml` | Per-arena points, timers, teams, chests, zones |
+| `plugins/HappyGhastWar/stats/` | Match JSONL records and pending retry queue |
+| `plugins/HappyGhastWar/replays/` | Recorded match replays |
+
+## Commands
 
 Main command `/hgw` (aliases `/gw`, `/ghastwar`).
 
-| Command | Permission | Description |
-|---|---|---|
-| `/hgw join [arena]` | `gw.join` (everyone by default) | Join a game / waiting room; selects automatically when no arena is given |
-| `/hgw leave` | `gw.leave` | Leave the waiting room or current game |
-| `/hgw gui` | `gw.gui` | Open the arena selector menu |
-| `/hgw status` | `gw.status` | Show current arena statuses |
-| `/hgw stats [player]` | `gw.stats` | In-game: current match stats; outside a game: server-wide lifetime stats (requires Redis stats sync) |
-| `/hgw shop` | `gw.shop` (everyone by default) | Open the core shop; read-only preview when outside a game or during waiting |
-| `/hgw rules` | `gw.rules` (everyone by default) | Browse the rule summary page by page |
-| `/hgw admin …` | `gw.admin.*` (OP by default) | Arena setup and management: create / setwait / setcenter / setspawn / setghastspawn / setradius / settargetradius / setghastamount / addchest [normal\|rare\|center] / removechest / addzone / removezone / enable / disable / resetgame / endgame [team] / reload / backup / freeze [on\|off] / rollback / settemplateprice / setuplimit / replay |
-| `/hgw debug info [arena]`, `/hgw debug start` | `gw.debug.*` | Debug: print internal state / skip the wait |
-| `/hgw doctor` | `gw.admin.doctor` | **Runtime health check (read-only)**: leftover entities, read-only protection, task/HUD/scoreboard leaks, stats and proxy status |
-| `/hgw selftest <world \| schedule --simulate \| stats --dry-run \| hud <player> \| rules>` | `gw.admin.selftest` | **In-plugin self-tests**, printing `[HGW-SELFTEST] PASS/FAIL` lines; `rules` checks static consistency of the shop / forge routes / resource table / crates / drops / language packs / arena config |
+Player commands:
 
-From the console you can run `doctor`, `selftest` (except hud), `rules`, `debug info`, and the `admin` subcommands reload / endgame / resetgame / enable / disable / backup / freeze / rollback / settemplateprice / setuplimit.
-`/gw admin replay` is run by a player: with no arguments it lists recorded matches, `/gw admin replay <game-id>` replays one in an idle arena, and `/gw admin replay stop` exits.
-`/hgw admin backup <arena>` is the **only** operation that writes template files at runtime (its meaning is "publish the current world as a template"; the arena must be disabled and empty).
-
-Party command `/party` (alias `/p`): create / invite / accept / decline / leave / kick / transfer / disband / info / chat.
-
-## 🔁 World Lifecycle (Core Change in 3.0)
-
-- **Read-only templates**: templates are always read in read-only mode, so ASP auto-save and shutdown-save never write them back; block, chest, and entity changes in live worlds are discarded on close.
-- **Close = sweep + no save**: before closing a world, remove all owned entities and transient entities (arrows, fireballs, dropped items, etc.), then call `unloadWorld(name, false)`.
-- **Sanitizing sweep on load**: when a world opens, leftover ghasts/furnaces/interactions/nameplates from older templates are removed.
-- **Task scopes**: all per-match tasks are registered in a single `TaskScope` and cancelled together when the match ends, so nothing leaks across matches.
-- **Generation checks on delayed callbacks**: if a world was closed or reopened while an async read was in flight, the stale result is discarded.
-
-## 📖 Documentation
-
-| Document | Contents |
+| Command | Description |
 |---|---|
-| [GAME_RULES.md](GAME_RULES.md) | Game rules (single source of truth) |
-| [docs/01-audit.md](docs/01-audit.md) | Audit report: hidden issue list, module health, command system, Paper 1.21.11 compatibility checklist, rule traceability matrix |
-| [docs/02-plan.md](docs/02-plan.md) | Refactor / rewrite and verification plan |
-| [docs/03-implementation-plan.md](docs/03-implementation-plan.md) | Phased implementation plan, file list, and unplanned change log |
-| [docs/04-key-code.md](docs/04-key-code.md) | Key code notes (lifecycle, sweeping, task scopes, scheduling, verdicts, HUD, stats) |
-| [docs/05-verification.md](docs/05-verification.md) | Runtime verification package: commands and expected assertions (no results recorded) |
-| [docs/06-gradle.md](docs/06-gradle.md) | Gradle migration notes |
-| [docs/SUMMARY.md](docs/SUMMARY.md) | Summary of this work and items awaiting confirmation |
-| [docs/sql/create_stats_table.sql](docs/sql/create_stats_table.sql) | Match statistics table creation script |
+| `/gw join [arena]` | Join a game / waiting room |
+| `/gw leave` | Leave the waiting room or current match |
+| `/gw gui` | Arena selector menu |
+| `/gw shop` | Open the core shop (preview outside a match) |
+| `/gw rules` | View the rule summary |
+| `/gw status` | Show arena statuses |
+| `/gw stats [player]` | Match / lifetime statistics |
+| `/party` (`/p`) | Party: create / invite / accept / decline / leave / kick / transfer / disband / info / chat |
 
-## 📦 Project Structure
+Admin commands (`gw.admin.*`, OP by default):
 
 ```
-Happy-Ghast-War/
-├── src/main/java/top/sparkpixel/hgw/
-│   ├── lifecycle/      # World lifecycle: TaskScope, EntityTags, WorldLifecycleService
-│   ├── game/core/      # Pure logic: GameClock, ShrinkPlan, WinResolver
-│   ├── game/rule/      # Pure logic: rule values and checks (currency, prices, upgrade tables, shop, crates, drops, building)
-│   ├── schedule/       # Joining and waiting rooms: JoinService, WaitingRoomManager, WaitingRoomAllocator
-│   ├── arena/          # Arena and match state machine
-│   ├── hud/            # HUD model, rendering, and Custom Nameplates bridge
-│   ├── stats/          # Match statistics pipeline (JSONL + optional JDBC + optional Redis cross-server sync)
-│   ├── game/replay/    # Match replay: recording, file format, playback
-│   ├── diagnostics/    # Doctor / SelfTests
-│   ├── game/{shop,forge,chest,prop,economy,item,systems,result}/  # Bukkit adapters for the rule systems (shop, forge, harness, crates, unique items, economy, building, results)
-│   └── …               # commands, events, ghast, scoreboard, tab, util
-├── src/test/java/      # Pure-logic unit tests (no Bukkit runtime required)
-├── src/main/resources/ # config.yml, plugin.yml, languages/, maps/example.yml
-├── docs/               # Audit, plan, and verification documents
-├── build.gradle.kts    # Gradle build script (Kotlin DSL)
-└── gradlew(.bat)       # Gradle Wrapper
+/gw admin create <world> <display>
+/gw admin edit <world> | endedit [world]
+/gw admin setwait | setcenter | setradius n | settargetradius n
+/gw admin setspawn <team> | setghastspawn <team> | setghastamount n
+/gw admin addchest [normal|rare|center|team] | removechest
+/gw admin addzone | removezone | setlobby
+/gw admin enable | disable | reload | reloadarena [world]
+/gw admin spectate [world]
+/gw admin endgame [world] [team] | resetgame [world] | freeze [on|off] [world]
+/gw admin backup <world> | rollback | upgradeghastarmor
+/gw admin settemplateprice <template> <price> | setuplimit <template> <n>
+/gw admin replay [game-id | stop]
 ```
 
-## 🔧 Tech Stack
+Diagnostics: `/gw doctor`, `/gw selftest rules|world|schedule --simulate|stats --dry-run|hud <player>`.
 
-- **Server**: Paper 1.21.11 (AdvancedSlimePaper server)
-- **APIs**: AdvancedSlimePaper API 4.1.0, TAB-API 6.1.2, Custom Nameplates 3.0.33 (all `compileOnly`, provided by the server)
-- **Build tool**: Gradle (Kotlin DSL) + Gradle Wrapper
-- **Testing**: JUnit 5
-- **Java version**: 21
+## Gameplay Overview
 
-## 🎯 Gameplay
+1. **Waiting**: players join until the minimum count is reached and the countdown starts.
+2. **Development**: mine resources, trade in the core shop, apply templates at the forge; border holds.
+3. **Battle**: fight other teams and protect your Ghast.
+4. **Shrinking**: border shrinks in 6 stages; outside damage increases each stage.
+5. **Endgame**: after shrinking finishes, all Ghasts take damage until one team remains.
 
-1. **Waiting phase**: players join; once the minimum player count is reached, the countdown starts
-2. **Development phase**: gather resources, buy gear and upgrade templates in the core shop, apply templates at the forge; the border does not shrink yet
-3. **Battle phase**: fight other teams and protect your own ghast
-4. **Shrinking phase**: the border shrinks in 6 stages; players outside keep taking damage
-5. **Endgame phase**: after shrinking finishes, all ghasts start taking damage until only one team remains
+Core economy uses **wood / coal / iron**; emeralds and diamonds are used for higher-tier templates and unique items, and drop from refreshing supply crates.
 
-## 🤝 Contributing
+## FAQ
 
-Issues and pull requests are welcome! When reporting an issue, please include the output of `/hgw doctor` and the relevant `/hgw selftest` runs.
+- **Server rejects the plugin on startup**: check that the server is Paper 1.21.11 with AdvancedSlimePaper support and Java 21.
+- **`/gw admin create` says template not found**: verify `slime_worlds/<world-name>.slime` exists and the name matches exactly.
+- **Old Ghasts/displays appear in the map**: the loader sweeps tagged and leftover plugin entities on load; if the `.slime` template was polluted by an older version, re-import a clean map or run `/gw admin edit` → `/gw admin endedit`.
+- **Shop prices do not match what I expect**: price strings use currency codes: `W`=wood, `C`=coal, `I`=iron ingot, `E`=emerald, `D`=diamond, `HC`=heavy core, `WC`=wind charge, `TS`=template shard, `NA`=netherite ingot. Override in `config.yml` → `shop.prices` / `shop.template-prices` and run `/gw admin reload`.
+- **Statistics database cannot connect**: confirm the `stats.jdbc.url` starts with `jdbc:postgresql://`, the database exists, and `stats.jdbc.enabled: true`.
 
-## 📄 License
+## License
 
-This project is for learning and research purposes only.
-
-## 🔗 Related Links
-
-- [PaperMC](https://papermc.io/)
-- [AdvancedSlimePaper](https://github.com/InfernalSuite/AdvancedSlimePaper)
-
----
-
-**Version**: 3.0.0 (runtime behavior is pending in-game verification; see [docs/05-verification.md](docs/05-verification.md))
+For learning and research purposes only.

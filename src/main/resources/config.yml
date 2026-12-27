@@ -191,12 +191,12 @@ hud:
 stats:
   jdbc:
     enabled: false
-    # JDBC connection string (PostgreSQL in this example). The driver is provided by the server: put the JDBC driver jar in the server root directory (Paper loads it automatically); it does not need to be in plugins
+    # JDBC connection string (PostgreSQL in this example). The PostgreSQL JDBC driver is bundled in the plugin jar; no extra jar is needed
     url: 'jdbc:postgresql://127.0.0.1:5432/hgw'
     user: ''
     # Write the password only in this file; do not commit it to version control or paste it into chat/logs
     password: ''
-    # Driver class name; leave empty = use the driver auto-discovered by the server
+    # Driver class name; leave empty = auto-select org.postgresql.Driver for jdbc:postgresql URLs
     driver: ''
     table: 'hgw_game_results'
     # See docs/sql/create_stats_table.sql for the table schema; when auto-create-table=true the plugin attempts to create the table automatically

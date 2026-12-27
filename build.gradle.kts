@@ -33,6 +33,8 @@ dependencies {
     compileOnly("com.infernalsuite.asp:file-loader:$aspVersion")
     compileOnly("com.github.NEZNAMY:TAB-API:$tabApiVersion")
     compileOnly("net.momirealms:custom-nameplates:$customNameplatesVersion")
+    // Bundled into the plugin jar so the PostgreSQL driver does not need to be installed on the server
+    implementation("org.postgresql:postgresql:42.7.4")
 
     testImplementation(platform("org.junit:junit-bom:$junitVersion"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -84,6 +86,13 @@ tasks.jar {
             "Implementation-Version" to version,
         )
     }
+    // Shade runtime dependencies (PostgreSQL JDBC driver) into the plugin jar
+    from({
+        configurations.runtimeClasspath.get().filter { it.name.endsWith(".jar") }.map { zipTree(it) }
+    }) {
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "module-info.class")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.withType<Javadoc>().configureEach {
