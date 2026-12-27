@@ -842,7 +842,8 @@ public class Arena {
         ghasts.clear();
         if (world != null && Bukkit.getWorld(worldName) != null) {
             n += ghastWar.lifecycle().tags().countOwned(world);
-            ghastWar.lifecycle().tags().sweep(world, false);
+            // Hygiene sweep as well: removes leftover untagged ghast/display entities from older games or polluted templates
+            ghastWar.lifecycle().tags().sweep(world, true);
         }
         return n;
     }
@@ -1960,6 +1961,8 @@ public class Arena {
             throw new IllegalStateException("Cannot spawn ghast: world not loaded");
         }
         HappyGhast happyGhast = location.getWorld().spawn(location, HappyGhast.class);
+        // Ownership tags let the world-close/cleanup sweep remove these entities even if the ghasts map was cleared early
+        ghastWar.getEntityTags().tag(happyGhast, worldName);
         happyGhast.getEquipment().setItem(EquipmentSlot.BODY, new ItemStack(getHarness(team)));
         happyGhast.setGlowing(true);
         double health = arenaConfig.getGhastHealth();
@@ -1967,9 +1970,11 @@ public class Arena {
         happyGhast.setHealth(health);
 
         BlockDisplay display = location.getWorld().spawn(location, BlockDisplay.class);
+        ghastWar.getEntityTags().tag(display, worldName);
         display.setBlock(Material.FURNACE.createBlockData());
 
         TextDisplay textDisplay = location.getWorld().spawn(location, TextDisplay.class);
+        ghastWar.getEntityTags().tag(textDisplay, worldName);
         textDisplay.text(Text.mm(team.getColor() + team.getDisplayName() + "队<white>乐魂"));
 
         textDisplay.setBillboard(Display.Billboard.CENTER);  // Always faces the player
@@ -1978,6 +1983,7 @@ public class Arena {
         textDisplay.setShadowed(true);   // Has shadow
 
         Interaction interaction = (Interaction) world.spawnEntity(location, EntityType.INTERACTION);
+        ghastWar.getEntityTags().tag(interaction, worldName);
         interaction.setInteractionWidth(1f);
         interaction.setInteractionHeight(1f);
 
@@ -2084,6 +2090,8 @@ public class Arena {
             return false;
         }
         try {
+            // Never bake leftover plugin entities (old ghasts, displays, airdrops) into the template
+            cleanupEntities();
             ghastWar.lifecycle().saveAsTemplate(worldName);
             return true;
         } catch (Exception e) {

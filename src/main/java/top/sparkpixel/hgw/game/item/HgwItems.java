@@ -98,11 +98,15 @@ public final class HgwItems {
     // ---------------------------------------------------------------- Templates
 
     public static ItemStack template(TemplateType type, Component displayName, List<Component> lore) {
-        ItemStack item = new ItemStack(Material.matchMaterial(type.material()));
-        if (item.getType() == Material.AIR) {
-            // Should not happen in theory: material names have been verified against 1.21.11. Keep a visible fallback to avoid handing out an empty item
-            item = new ItemStack(Material.PAPER);
+        if (type == null) {
+            return new ItemStack(Material.PAPER);
         }
+        Material material = Material.matchMaterial(type.material());
+        if (material == null || material.isAir()) {
+            // Should not happen in theory: material names have been verified against 1.21.11. Keep a visible fallback to avoid handing out an empty item
+            material = Material.PAPER;
+        }
+        ItemStack item = new ItemStack(material);
         putString(item, KIND, KIND_TEMPLATE);
         putString(item, TEMPLATE, type.id());
         name(item, displayName, lore);

@@ -8,7 +8,7 @@ import java.util.Locale;
  * Item appearance reuses the vanilla armor trim smithing templates (they look like "smithing templates"); the plugin's item tag distinguishes the types.
  */
 public enum TemplateType {
-    PROTECTION("protection", "SENDER_ARMOR_TRIM_SMITHING_TEMPLATE", true),
+    PROTECTION("protection", "SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE", true),
     SHARPNESS("sharpness", "VEX_ARMOR_TRIM_SMITHING_TEMPLATE", true),
     ARCHERY("archery", "COAST_ARMOR_TRIM_SMITHING_TEMPLATE", true),
     EFFICIENCY("efficiency", "RAISER_ARMOR_TRIM_SMITHING_TEMPLATE", true),
