@@ -96,7 +96,7 @@ ghast:
     attack-skills: true  # false = keep only the speed boost and shield; do not release Fireball Burst / Explosion Impact
   # Purchasable Nitro Boost for a team Ghast (bought from the ghast shop): price / duration limit / cooldown / speed multiplier
   nitro-boost:
-    price: '5E'
+    price: '3E'
     duration-seconds: 10
     cooldown-seconds: 30
     speed-multiplier: 1.8

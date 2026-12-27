@@ -139,12 +139,20 @@ public final class Cost {
         return new Cost(copy);
     }
 
-    /** Replaces one currency with another set of materials (Rules 9.1: when netherite is not wanted, 1NA → 2HC + 2D) */
+    /** Replaces one currency with another set of materials, scaled by the amount of {@code from} */
     public Cost substitute(Currency from, Cost replacement) {
-        if (get(from) == 0) {
+        int count = get(from);
+        if (count == 0) {
             return this;
         }
-        return without(from).plus(replacement);
+        if (replacement == null || replacement.isEmpty()) {
+            return without(from);
+        }
+        Map<Currency, Integer> scaled = new LinkedHashMap<>();
+        for (Map.Entry<Currency, Integer> entry : replacement.entries()) {
+            scaled.put(entry.getKey(), entry.getValue() * count);
+        }
+        return without(from).plus(new Cost(scaled));
     }
 
     /** Whether the player's available amounts cover the entire cost */

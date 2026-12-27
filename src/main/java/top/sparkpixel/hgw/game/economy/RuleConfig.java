@@ -108,7 +108,7 @@ public final class RuleConfig {
     private boolean ghastDeathServerBroadcast = true;
     private boolean ghastSkillsEnabled = true;
     private boolean ghastAttackSkills = true;
-    private Cost nitroBoostPrice = Cost.parse("5E");
+    private Cost nitroBoostPrice = Cost.parse("3E");
     private int nitroBoostDurationSeconds = 10;
     private int nitroBoostCooldownSeconds = 30;
     private double nitroBoostSpeedMultiplier = 1.8;
@@ -254,8 +254,8 @@ public final class RuleConfig {
         // ---- ghast skills (Rules 10.2: the harness only enhances mobility; fireballs / explosions are legacy gameplay outside the rules and keep the old behavior by default)
         this.ghastSkillsEnabled = config.getBoolean("ghast.skills.enabled", true);
         this.ghastAttackSkills = config.getBoolean("ghast.skills.attack-skills", true);
-        Cost nitroPrice = parseCost("ghast.nitro-boost.price", config.getString("ghast.nitro-boost.price", "5E"));
-        this.nitroBoostPrice = nitroPrice == null ? Cost.parse("5E") : nitroPrice;
+        Cost nitroPrice = parseCost("ghast.nitro-boost.price", config.getString("ghast.nitro-boost.price", "3E"));
+        this.nitroBoostPrice = nitroPrice == null ? Cost.parse("3E") : nitroPrice;
         this.nitroBoostDurationSeconds = Math.max(1, config.getInt("ghast.nitro-boost.duration-seconds", 10));
         this.nitroBoostCooldownSeconds = Math.max(0, config.getInt("ghast.nitro-boost.cooldown-seconds", 30));
         this.nitroBoostSpeedMultiplier = Math.max(1.0, config.getDouble("ghast.nitro-boost.speed-multiplier", 1.8));

@@ -262,6 +262,9 @@ scoreboard:
 # ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
 rules:
   currency:
+    wood: '木头'
+    coal: '煤炭'
+    iron: '铁锭'
     emerald: '绿宝石'
     diamond: '钻石'
     heavy_core: '沉重核心'

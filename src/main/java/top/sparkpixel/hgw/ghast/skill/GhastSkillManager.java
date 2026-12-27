@@ -395,22 +395,27 @@ public class GhastSkillManager {
         if (entity == null || !entity.isValid()) {
             return;
         }
-        var speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (speed == null) {
-            return;
+        // A ridden Happy Ghast is a flying mount: boost both ground and flying movement speed attributes
+        for (Attribute attribute : new Attribute[]{Attribute.MOVEMENT_SPEED, Attribute.FLYING_SPEED}) {
+            var instance = entity.getAttribute(attribute);
+            if (instance == null) {
+                continue;
+            }
+            instance.removeModifier(HgwItems.key("nitro_boost"));
+            instance.addTransientModifier(new AttributeModifier(HgwItems.key("nitro_boost"), multiplier - 1.0,
+                    AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
         }
-        speed.removeModifier(HgwItems.key("nitro_boost"));
-        speed.addTransientModifier(new AttributeModifier(HgwItems.key("nitro_boost"), multiplier - 1.0,
-                AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
     }
 
     private static void removeNitroModifier(HappyGhast entity) {
         if (entity == null || !entity.isValid()) {
             return;
         }
-        var speed = entity.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (speed != null) {
-            speed.removeModifier(HgwItems.key("nitro_boost"));
+        for (Attribute attribute : new Attribute[]{Attribute.MOVEMENT_SPEED, Attribute.FLYING_SPEED}) {
+            var instance = entity.getAttribute(attribute);
+            if (instance != null) {
+                instance.removeModifier(HgwItems.key("nitro_boost"));
+            }
         }
     }
 

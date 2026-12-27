@@ -257,6 +257,9 @@ scoreboard:
 # ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
 rules:
   currency:
+    wood: 'Дерево'
+    coal: 'Уголь'
+    iron: 'Железный слиток'
     emerald: 'Изумруд'
     diamond: 'Алмаз'
     heavy_core: 'Тяжёлое ядро'

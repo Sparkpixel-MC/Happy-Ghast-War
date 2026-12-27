@@ -5,11 +5,17 @@ import java.util.Locale;
 /**
  * In-match currency (Rules §6.1). Pure logic: only currency codes and vanilla material names appear here; no Bukkit dependency.
  * <p>
- * Correspondence with Bukkit (material names verified against paper-api 1.21.11):
- * Emerald {@code EMERALD}, diamond {@code DIAMOND}, heavy core {@code HEAVY_CORE}, wind charge {@code WIND_CHARGE},
- * netherite ingot {@code NETHERITE_INGOT}; the template shard has no vanilla item and is represented by an {@code AMETHYST_SHARD} with a plugin tag.
+ * The core trade currencies follow the legacy pricing: wood ({@code OAK_LOG}), coal ({@code COAL}) and iron ({@code IRON_INGOT}).
+ * Additional currencies: emerald, diamond, heavy core, wind charge, netherite ingot; the template shard has no vanilla item
+ * and is represented by an {@code AMETHYST_SHARD} with a plugin tag.
  */
 public enum Currency {
+    /** Core trade resource: wood (oak log) */
+    WOOD("W"),
+    /** Core trade resource: coal */
+    COAL("C"),
+    /** Core trade resource: iron ingot */
+    IRON("I"),
     EMERALD("E"),
     DIAMOND("D"),
     HEAVY_CORE("HC"),
@@ -44,6 +50,9 @@ public enum Currency {
     /** Vanilla material name of the item form */
     public String material() {
         return switch (this) {
+            case WOOD -> "OAK_LOG";
+            case COAL -> "COAL";
+            case IRON -> "IRON_INGOT";
             case EMERALD -> "EMERALD";
             case DIAMOND -> "DIAMOND";
             case HEAVY_CORE -> "HEAVY_CORE";

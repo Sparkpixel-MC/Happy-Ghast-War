@@ -1,10 +1,11 @@
 package top.sparkpixel.hgw.hud;
 
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import top.sparkpixel.hgw.HappyGhastWar;
 import top.sparkpixel.hgw.util.Text;
@@ -42,6 +43,7 @@ public final class HudService {
         String lastBoss = "";
         String lastTeam = "";
         String lastAction = "";
+        boolean teamBarVisible = false;
 
         View(BossBar bar, BossBar teamBar) {
             this.bar = bar;
@@ -138,27 +140,46 @@ public final class HudService {
             BossBar bar = null;
             BossBar teamBar = null;
             if (bossbarEnabled) {
-                bar = Bukkit.createBossBar("", barColor, barStyle);
-                bar.setProgress(1.0);
-                bar.addPlayer(player);
+                // Adventure BossBar keeps MiniMessage components intact (Bukkit BossBar only supports legacy strings)
+                bar = BossBar.bossBar(Component.empty(), 1.0f, toAdventureColor(barColor), toOverlay(barStyle));
+                player.showBossBar(bar);
                 if (teamBarEnabled) {
-                    teamBar = Bukkit.createBossBar("", teamBarColor, BarStyle.SEGMENTED_10);
-                    teamBar.setVisible(false);
-                    teamBar.addPlayer(player);
+                    teamBar = BossBar.bossBar(Component.empty(), 1.0f, toAdventureColor(teamBarColor), BossBar.Overlay.NOTCHED_10);
                 }
             }
             return new View(bar, teamBar);
         });
     }
 
+    private static BossBar.Color toAdventureColor(BarColor color) {
+        try {
+            return BossBar.Color.valueOf(color.name());
+        } catch (IllegalArgumentException e) {
+            return BossBar.Color.YELLOW;
+        }
+    }
+
+    private static BossBar.Overlay toOverlay(BarStyle style) {
+        return switch (style) {
+            case SEGMENTED_6 -> BossBar.Overlay.NOTCHED_6;
+            case SEGMENTED_10 -> BossBar.Overlay.NOTCHED_10;
+            case SEGMENTED_12 -> BossBar.Overlay.NOTCHED_12;
+            case SEGMENTED_20 -> BossBar.Overlay.NOTCHED_20;
+            default -> BossBar.Overlay.PROGRESS;
+        };
+    }
+
     /** Remove all HUD for the player (BossBar, placeholder data); recreated when entering a match again */
     public void hide(UUID id) {
         View view = views.remove(id);
-        if (view != null && view.bar != null) {
-            view.bar.removeAll();
-        }
-        if (view != null && view.teamBar != null) {
-            view.teamBar.removeAll();
+        Player player = Bukkit.getPlayer(id);
+        if (player != null) {
+            if (view != null && view.bar != null) {
+                player.hideBossBar(view.bar);
+            }
+            if (view != null && view.teamBar != null) {
+                player.hideBossBar(view.teamBar);
+            }
         }
         models.remove(id);
         if (nameplates != null) {
@@ -206,20 +227,27 @@ public final class HudService {
         if (view.bar != null) {
             String title = bossTitle(model);
             if (!title.equals(view.lastBoss)) {
-                view.bar.setTitle(title);
-                view.bar.setProgress(bossProgress(model));
+                view.bar.name(Text.mm(title));
+                view.bar.progress((float) bossProgress(model));
                 view.lastBoss = title;
             }
             // Team status line: hidden when there is no team (e.g. spectators)
             if (view.teamBar != null) {
                 boolean hasTeam = model.teamDisplay() != null && !model.teamDisplay().isEmpty();
+                if (hasTeam != view.teamBarVisible) {
+                    if (hasTeam) {
+                        player.showBossBar(view.teamBar);
+                    } else {
+                        player.hideBossBar(view.teamBar);
+                    }
+                    view.teamBarVisible = hasTeam;
+                }
                 String team = hasTeam ? HudLine.render(lines.get("team"), model) : "";
                 if (!team.equals(view.lastTeam)) {
-                    view.teamBar.setTitle(team);
-                    view.teamBar.setVisible(hasTeam);
+                    view.teamBar.name(Text.mm(team));
                     int total = Math.max(0, model.ghastTotal());
-                    view.teamBar.setProgress(total == 0 ? 0.0
-                            : Math.max(0.0, Math.min(1.0, model.ghastAlive() / (double) total)));
+                    view.teamBar.progress(total == 0 ? 0.0f
+                            : (float) Math.max(0.0, Math.min(1.0, model.ghastAlive() / (double) total)));
                     view.lastTeam = team;
                 }
             }
@@ -250,7 +278,7 @@ public final class HudService {
     public String bossTitleOf(UUID id) {
         View view = views.get(id);
         return view == null || view.bar == null ? null
-                : PlainTextComponentSerializer.plainText().serialize(Text.mm(view.bar.getTitle()));
+                : PlainTextComponentSerializer.plainText().serialize(view.bar.name());
     }
 
     /** For selftest assertions: a player's current snapshot */

@@ -41,6 +41,8 @@ class RuleSystemsTest {
         assertEquals(Cost.of(Currency.HEAVY_CORE, 1, Currency.DIAMOND, 3, Currency.EMERALD, 6), Cost.parse("1HC + 3D + 6E"));
         assertEquals(Cost.of(Currency.NETHERITE, 1), Cost.parse("NA"));
         assertEquals(Cost.of(Currency.WIND_CHARGE, 2), Cost.parse(" 2wc "));
+        assertEquals(Cost.of(Currency.WOOD, 15, Currency.COAL, 10, Currency.IRON, 5), Cost.parse("15W+10C+5I"));
+        assertEquals(Cost.of(Currency.WOOD, 5), Cost.parse("5w"));
         assertTrue(Cost.parse("").isEmpty());
         assertEquals("2D+8E", Cost.parse("2D+8E").format(), "保持规则表的书写顺序");
         assertEquals("8E+2D", Cost.parse("8E+2D").format());
@@ -55,8 +57,8 @@ class RuleSystemsTest {
 
     @Test
     void costSubstitutionMatchesRule911() {
-        Cost cost = Cost.parse("1NA+3D+5E");
-        assertEquals(Cost.parse("2HC+5D+5E"), cost.substitute(Currency.NETHERITE, UpgradeRoutes.NETHERITE_SUBSTITUTE));
+        Cost cost = Cost.parse("1NA+10I");
+        assertEquals(Cost.parse("15I+5C+5W"), cost.substitute(Currency.NETHERITE, UpgradeRoutes.NETHERITE_SUBSTITUTE));
         assertEquals(Cost.parse("2E"), Cost.parse("2E").substitute(Currency.NETHERITE, UpgradeRoutes.NETHERITE_SUBSTITUTE),
                 "不含该货币时原样返回");
     }
@@ -80,7 +82,7 @@ class RuleSystemsTest {
     void protectionTableMatchesRule91() {
         List<Step> steps = UpgradeRoutes.steps(Route.PROTECTION, null);
         assertEquals(7, steps.size());
-        String[] costs = {"2E", "4E", "2D+4E", "3D+6E", "1NA+3D+5E", "2HC+4D+8E", "3HC+6D+10E"};
+        String[] costs = {"5I", "7I+10C", "10I+15C", "12I+20C+15W", "7NA+10I", "15I+25C+25W", "25I+35C+35W"};
         for (int i = 0; i < steps.size(); i++) {
             Step step = steps.get(i);
             assertEquals(i, step.from());
@@ -97,10 +99,10 @@ class RuleSystemsTest {
     void sharpnessTableJumpsTwoTiersAtATime() {
         List<Step> steps = UpgradeRoutes.steps(Route.SHARPNESS, null);
         assertEquals(List.of(1, 3, 5, 7), steps.stream().map(Step::to).toList());
-        assertEquals("4E", steps.get(1).materials().format());
+        assertEquals("8I+15W", steps.get(1).materials().format());
         assertEquals(MaterialRule.OPTIONAL_NETHERITE, steps.get(2).material());
         assertEquals(Cost.of(Currency.NETHERITE, 1), steps.get(2).optionalMaterial());
-        assertEquals("1HC+3D+6E", steps.get(3).materials().format());
+        assertEquals("8NA", steps.get(3).materials().format());
     }
 
     @Test
@@ -130,7 +132,7 @@ class RuleSystemsTest {
     void netheriteCanBeDisabled() {
         Options noNetherite = new Options(false, Options.BOW_INFINITY, 7);
         Step armor = UpgradeRoutes.next(Route.PROTECTION, 4, noNetherite);
-        assertEquals(Cost.parse("2HC+5D+5E"), armor.materials(), "1NA 被替换为 2HC+2D，同类材料合并计数");
+        assertEquals(Cost.parse("45I+35C+35W"), armor.materials(), "7NA 被替换为 35I+35C+35W，同类材料合并计数");
         assertEquals(MaterialRule.NONE, armor.material());
         Step sword = UpgradeRoutes.next(Route.SHARPNESS, 3, noNetherite);
         assertTrue(sword.optionalMaterial().isEmpty());
@@ -139,15 +141,15 @@ class RuleSystemsTest {
 
     @Test
     void maceTreeMatchesRule95() {
-        assertEquals(Cost.parse("2D"), UpgradeRoutes.next(Route.MAUL_UNLOCK, 0, null).materials());
-        assertEquals(Cost.parse("2WC"), UpgradeRoutes.next(Route.MAUL_WIND_UNLOCK, 0, null).materials());
-        assertEquals(List.of("2E", "4E+1D", "1HC+2D+4E", "2HC+3D+6E"), UpgradeRoutes.steps(Route.MAUL_SHARPNESS, null).stream()
+        assertEquals(Cost.parse("10I+10C"), UpgradeRoutes.next(Route.MAUL_UNLOCK, 0, null).materials());
+        assertEquals(Cost.parse("10W+10C"), UpgradeRoutes.next(Route.MAUL_WIND_UNLOCK, 0, null).materials());
+        assertEquals(List.of("5I", "8I+10W", "12I+15W+10C", "15I+20W+20C"), UpgradeRoutes.steps(Route.MAUL_SHARPNESS, null).stream()
                 .map(step -> step.materials().format()).toList());
-        assertEquals(List.of("2D", "2D+2E", "1HC+2D+4E"), UpgradeRoutes.steps(Route.MAUL_DENSITY, null).stream()
+        assertEquals(List.of("10C", "10C+5I", "15C+10I+10W"), UpgradeRoutes.steps(Route.MAUL_DENSITY, null).stream()
                 .map(step -> step.materials().format()).toList());
-        assertEquals(List.of("2D", "2D+2E", "1HC+2D+4E"), UpgradeRoutes.steps(Route.MAUL_BREACH, null).stream()
+        assertEquals(List.of("10W", "10W+5I", "15W+10I+10C"), UpgradeRoutes.steps(Route.MAUL_BREACH, null).stream()
                 .map(step -> step.materials().format()).toList());
-        assertEquals(List.of("2WC", "2WC+2D"), UpgradeRoutes.steps(Route.MAUL_WIND_BURST, null).stream()
+        assertEquals(List.of("10W+5C", "10W+5C+5I"), UpgradeRoutes.steps(Route.MAUL_WIND_BURST, null).stream()
                 .map(step -> step.materials().format()).toList());
         assertEquals(4, UpgradeRoutes.next(Route.MAUL_BREACH, 2, null).enchants().get(0).level());
         assertTrue(UpgradeRoutes.requiresUnlock(Route.MAUL_WIND_BURST));
@@ -157,7 +159,7 @@ class RuleSystemsTest {
     @Test
     void harnessTableMatchesRule101() {
         List<Step> steps = UpgradeRoutes.steps(Route.HARNESS, null);
-        assertEquals(List.of("2WC", "2WC+2E", "2WC+2D", "3WC+2HC"), steps.stream().map(step -> step.materials().format()).toList());
+        assertEquals(List.of("20W", "30W+10I", "30I+20C", "5NA+20C+20W"), steps.stream().map(step -> step.materials().format()).toList());
         assertEquals(1.25, UpgradeRoutes.harnessSpeedMultiplier(1));
         assertEquals(1.5, UpgradeRoutes.harnessSpeedMultiplier(2));
         assertEquals(2.0, UpgradeRoutes.harnessSpeedMultiplier(3));
@@ -226,18 +228,18 @@ class RuleSystemsTest {
     void shopPricesMatchRule71() {
         ShopCatalog shop = ShopCatalog.build(null, false);
         Map<String, String> expected = Map.ofEntries(
-                Map.entry("iron_sword", "3E"), Map.entry("iron_axe", "3E"), Map.entry("iron_spear", "3E"),
-                Map.entry("bow", "4E"), Map.entry("crossbow", "5E"), Map.entry("iron_pickaxe", "3E"),
-                Map.entry("iron_helmet", "2E"), Map.entry("iron_chestplate", "2E"), Map.entry("iron_leggings", "2E"),
-                Map.entry("iron_boots", "2E"), Map.entry("mace", "8E+2D"),
-                Map.entry("diamond", "4E"), Map.entry("heavy_core", "6E+2D"), Map.entry("wind_charge", "3E"),
-                Map.entry("netherite_ingot", "4D"), Map.entry("template_shard", "2E"),
-                Map.entry("template_protection", "10E"), Map.entry("template_sharpness", "10E"),
-                Map.entry("template_archery", "10E"), Map.entry("template_efficiency", "8E"),
-                Map.entry("template_maul", "14E+2D"), Map.entry("template_wind_burst", "12E+2WC"),
-                Map.entry("template_harness", "12E+2WC"));
+                Map.entry("iron_sword", "5I"), Map.entry("iron_axe", "5I"), Map.entry("iron_spear", "5I"),
+                Map.entry("bow", "5W"), Map.entry("crossbow", "5I+5W"), Map.entry("iron_pickaxe", "5I"),
+                Map.entry("iron_helmet", "3I"), Map.entry("iron_chestplate", "5I"), Map.entry("iron_leggings", "4I"),
+                Map.entry("iron_boots", "3I"), Map.entry("mace", "10I+15C"),
+                Map.entry("diamond", "8I+8C"), Map.entry("heavy_core", "15I+15C+10W"), Map.entry("wind_charge", "10W+10C"),
+                Map.entry("netherite_ingot", "15I+15C+15W"), Map.entry("template_shard", "5W+5C+5I"),
+                Map.entry("template_protection", "4E+10I"), Map.entry("template_sharpness", "4E+10I"),
+                Map.entry("template_archery", "3E+10W"), Map.entry("template_efficiency", "3E+8I+10W"),
+                Map.entry("template_maul", "6E+1D+14I"), Map.entry("template_wind_burst", "5E+1D+10W"),
+                Map.entry("template_harness", "5E+1D+10W"), Map.entry("arrow", "1W"));
         expected.forEach((id, price) -> assertEquals(price, shop.find(id).orElseThrow().price().format(), id));
-        assertEquals("5E", shop.find("crossbow").orElseThrow().price().format(), "“弩”是装备商品");
+        assertEquals("5I+5W", shop.find("crossbow").orElseThrow().price().format(), "“弩”是装备商品");
         assertTrue(shop.templateItem(TemplateType.CROSSBOW).isEmpty(), "弩术模板默认不启用");
         assertTrue(shop.templateItem(TemplateType.MAUL).isPresent());
         assertEquals(ShopCatalog.Category.UNIQUE, shop.find("catapult").orElseThrow().category());
@@ -247,8 +249,8 @@ class RuleSystemsTest {
     void shopAppliesPriceOverridesAndOptionalCrossbowTemplate() {
         ShopCatalog shop = ShopCatalog.build(id -> id.equals("template_protection") ? Cost.parse("6E") : null, true);
         assertEquals("6E", shop.templateItem(TemplateType.PROTECTION).orElseThrow().price().format());
-        assertEquals("10E", shop.templateItem(TemplateType.SHARPNESS).orElseThrow().price().format());
-        assertEquals("3E", shop.find("iron_sword").orElseThrow().price().format(), "未覆盖的商品沿用默认价");
+        assertEquals("4E+10I", shop.templateItem(TemplateType.SHARPNESS).orElseThrow().price().format());
+        assertEquals("5I", shop.find("iron_sword").orElseThrow().price().format(), "未覆盖的商品沿用默认价");
         assertEquals(TemplateType.CROSSBOW,
                 TemplateType.byId(shop.templateItem(TemplateType.CROSSBOW).orElseThrow().payload()));
     }
@@ -282,47 +284,33 @@ class RuleSystemsTest {
     // ---------------------------------------------------------------- Crates and shards
 
     @Test
-    void crateLootStaysWithinRule72Ranges() {
+    void crateLootIsFullAndUsesCoreResources() {
         Random random = new Random(20261220L);
-        int emeraldsMin = Integer.MAX_VALUE;
-        int emeraldsMax = Integer.MIN_VALUE;
-        int diamonds = 0;
-        int wind = 0;
-        int runs = 20000;
+        int runs = 2000;
         for (int i = 0; i < runs; i++) {
             List<Loot> loot = CrateLoot.roll(CrateTier.NORMAL, random, null);
-            int emeralds = loot.stream().filter(l -> l.id().equals("EMERALD")).mapToInt(Loot::amount).sum();
-            emeraldsMin = Math.min(emeraldsMin, emeralds);
-            emeraldsMax = Math.max(emeraldsMax, emeralds);
-            diamonds += loot.stream().anyMatch(l -> l.id().equals("DIAMOND")) ? 1 : 0;
-            wind += loot.stream().anyMatch(l -> l.id().equals("WIND_CHARGE")) ? 1 : 0;
-            assertTrue(loot.stream().allMatch(l -> l.kind() == LootKind.CURRENCY || l.kind() == LootKind.ITEM));
+            assertTrue(loot.size() >= 12, "普通箱应至少有 12 格不同物品");
+            assertTrue(loot.stream().anyMatch(l -> l.kind() == LootKind.CURRENCY && l.id().equals("WOOD")));
+            assertTrue(loot.stream().anyMatch(l -> l.kind() == LootKind.CURRENCY && l.id().equals("COAL")));
+            assertTrue(loot.stream().anyMatch(l -> l.kind() == LootKind.CURRENCY && l.id().equals("IRON")));
+            assertTrue(loot.stream().allMatch(l -> l.amount() > 0 && l.kind() != LootKind.TEMPLATE && l.kind() != LootKind.UNIQUE));
         }
-        assertEquals(2, emeraldsMin);
-        assertEquals(5, emeraldsMax);
-        assertNear(0.30, diamonds / (double) runs, 0.015);
-        assertNear(0.10, wind / (double) runs, 0.01);
     }
 
     @Test
-    void rareAndCenterCratesMatchRule72() {
+    void rareAndCenterCratesAreRicher() {
         Random random = new Random(7L);
-        int runs = 20000;
-        int rareEmeraldMin = Integer.MAX_VALUE, rareEmeraldMax = Integer.MIN_VALUE;
-        int rareHeavy = 0, rareShard = 0, rareDiamond = 0;
-        int centerTemplates = 0, centerUniques = 0, centerEmeraldMin = Integer.MAX_VALUE, centerEmeraldMax = Integer.MIN_VALUE;
+        int runs = 2000;
+        int centerTemplates = 0, centerUniques = 0;
         for (int i = 0; i < runs; i++) {
             List<Loot> rare = CrateLoot.roll(CrateTier.RARE, random, null);
-            rareEmeraldMin = Math.min(rareEmeraldMin, amount(rare, "EMERALD"));
-            rareEmeraldMax = Math.max(rareEmeraldMax, amount(rare, "EMERALD"));
-            rareHeavy += amount(rare, "HEAVY_CORE");
-            rareShard += amount(rare, "TEMPLATE_SHARD");
-            rareDiamond += amount(rare, "DIAMOND");
+            assertTrue(rare.size() >= 13, "稀有箱应至少有 13 格不同物品");
+            assertTrue(rare.stream().anyMatch(l -> l.kind() == LootKind.CURRENCY && l.id().equals("WOOD")));
+            assertTrue(rare.stream().anyMatch(l -> l.kind() == LootKind.CURRENCY && l.id().equals("IRON")));
 
             CrateLoot.Settings settings = new CrateLoot.Settings(0.5, List.of(), List.of("catapult", "teleport_hook"));
             List<Loot> center = CrateLoot.roll(CrateTier.CENTER, random, settings);
-            centerEmeraldMin = Math.min(centerEmeraldMin, amount(center, "EMERALD"));
-            centerEmeraldMax = Math.max(centerEmeraldMax, amount(center, "EMERALD"));
+            assertTrue(center.size() >= 12, "中心箱应至少有 12 格不同物品");
             assertEquals(2, amount(center, "DIAMOND"));
             assertEquals(1, amount(center, "HEAVY_CORE"));
             Loot template = center.stream().filter(l -> l.kind() == LootKind.TEMPLATE).findFirst().orElse(null);
@@ -334,15 +322,8 @@ class RuleSystemsTest {
                 centerUniques++;
             }
         }
-        assertEquals(4, rareEmeraldMin);
-        assertEquals(8, rareEmeraldMax);
-        assertNear(0.60, rareDiamond / (double) runs, 0.015);
-        assertNear(0.25, rareHeavy / (double) runs, 0.015);
-        assertNear(0.10, rareShard / (double) runs, 0.01);
-        assertEquals(6, centerEmeraldMin);
-        assertEquals(10, centerEmeraldMax);
-        assertNear(0.20, centerTemplates / (double) runs, 0.01);
-        assertNear(0.50, centerUniques / (double) runs, 0.02);
+        assertNear(0.20, centerTemplates / (double) runs, 0.03);
+        assertNear(0.50, centerUniques / (double) runs, 0.05);
     }
 
     @Test

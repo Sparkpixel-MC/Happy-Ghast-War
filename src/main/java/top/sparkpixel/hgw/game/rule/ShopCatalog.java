@@ -45,39 +45,43 @@ public final class ShopCatalog {
     /** Default items from Rules §7.1; the order is the display order in the shop */
     public static List<ShopItem> ruleDefaults() {
         List<ShopItem> items = new ArrayList<>();
-        items.add(new ShopItem("iron_sword", Category.EQUIPMENT, "IRON_SWORD", Cost.parse("3E")));
-        items.add(new ShopItem("iron_axe", Category.EQUIPMENT, "IRON_AXE", Cost.parse("3E")));
-        items.add(new ShopItem("iron_spear", Category.EQUIPMENT, "IRON_SPEAR", Cost.parse("3E")));
-        items.add(new ShopItem("bow", Category.EQUIPMENT, "BOW", Cost.parse("4E")));
-        items.add(new ShopItem("crossbow", Category.EQUIPMENT, "CROSSBOW", Cost.parse("5E")));
-        items.add(new ShopItem("iron_pickaxe", Category.EQUIPMENT, "IRON_PICKAXE", Cost.parse("3E")));
-        items.add(new ShopItem("iron_helmet", Category.EQUIPMENT, "IRON_HELMET", Cost.parse("2E")));
-        items.add(new ShopItem("iron_chestplate", Category.EQUIPMENT, "IRON_CHESTPLATE", Cost.parse("2E")));
-        items.add(new ShopItem("iron_leggings", Category.EQUIPMENT, "IRON_LEGGINGS", Cost.parse("2E")));
-        items.add(new ShopItem("iron_boots", Category.EQUIPMENT, "IRON_BOOTS", Cost.parse("2E")));
-        items.add(new ShopItem("mace", Category.EQUIPMENT, "MACE", Cost.parse("8E+2D")));
+        // Core pricing follows the legacy material economy: W = wood (OAK_LOG), C = coal, I = iron ingot
+        items.add(new ShopItem("iron_sword", Category.EQUIPMENT, "IRON_SWORD", Cost.parse("5I")));
+        items.add(new ShopItem("iron_axe", Category.EQUIPMENT, "IRON_AXE", Cost.parse("5I")));
+        items.add(new ShopItem("iron_spear", Category.EQUIPMENT, "IRON_SPEAR", Cost.parse("5I")));
+        items.add(new ShopItem("bow", Category.EQUIPMENT, "BOW", Cost.parse("5W")));
+        items.add(new ShopItem("crossbow", Category.EQUIPMENT, "CROSSBOW", Cost.parse("5I+5W")));
+        items.add(new ShopItem("iron_pickaxe", Category.EQUIPMENT, "IRON_PICKAXE", Cost.parse("5I")));
+        items.add(new ShopItem("iron_helmet", Category.EQUIPMENT, "IRON_HELMET", Cost.parse("3I")));
+        items.add(new ShopItem("iron_chestplate", Category.EQUIPMENT, "IRON_CHESTPLATE", Cost.parse("5I")));
+        items.add(new ShopItem("iron_leggings", Category.EQUIPMENT, "IRON_LEGGINGS", Cost.parse("4I")));
+        items.add(new ShopItem("iron_boots", Category.EQUIPMENT, "IRON_BOOTS", Cost.parse("3I")));
+        items.add(new ShopItem("mace", Category.EQUIPMENT, "MACE", Cost.parse("10I+15C")));
 
-        items.add(new ShopItem("diamond", Category.MATERIAL, "DIAMOND", Cost.parse("4E")));
-        items.add(new ShopItem("heavy_core", Category.MATERIAL, "HEAVY_CORE", Cost.parse("6E+2D")));
-        items.add(new ShopItem("wind_charge", Category.MATERIAL, "WIND_CHARGE", Cost.parse("3E")));
-        items.add(new ShopItem("netherite_ingot", Category.MATERIAL, "NETHERITE_INGOT", Cost.parse("4D")));
-        items.add(new ShopItem("template_shard", Category.MATERIAL, "AMETHYST_SHARD", Cost.parse("2E")));
+        items.add(new ShopItem("diamond", Category.MATERIAL, "DIAMOND", Cost.parse("8I+8C")));
+        items.add(new ShopItem("heavy_core", Category.MATERIAL, "HEAVY_CORE", Cost.parse("15I+15C+10W")));
+        items.add(new ShopItem("wind_charge", Category.MATERIAL, "WIND_CHARGE", Cost.parse("10W+10C")));
+        items.add(new ShopItem("netherite_ingot", Category.MATERIAL, "NETHERITE_INGOT", Cost.parse("15I+15C+15W")));
+        items.add(new ShopItem("template_shard", Category.MATERIAL, "AMETHYST_SHARD", Cost.parse("5W+5C+5I")));
+        // Arrow bundle (16 arrows per purchase): bows / crossbows need ammunition
+        items.add(new ShopItem("arrow", Category.MATERIAL, "ARROW", Cost.parse("1W")));
 
-        items.add(new ShopItem("template_protection", Category.TEMPLATE, "protection", Cost.parse("10E")));
-        items.add(new ShopItem("template_sharpness", Category.TEMPLATE, "sharpness", Cost.parse("10E")));
-        items.add(new ShopItem("template_archery", Category.TEMPLATE, "archery", Cost.parse("10E")));
-        items.add(new ShopItem("template_efficiency", Category.TEMPLATE, "efficiency", Cost.parse("8E")));
-        items.add(new ShopItem("template_maul", Category.TEMPLATE, "maul", Cost.parse("14E+2D")));
-        items.add(new ShopItem("template_wind_burst", Category.TEMPLATE, "wind_burst", Cost.parse("12E+2WC")));
-        items.add(new ShopItem("template_harness", Category.TEMPLATE, "harness", Cost.parse("12E+2WC")));
-        // Rules §9.6: the Crossbow Template is disabled by default; when enabled, its default price is 10E
-        items.add(new ShopItem("template_crossbow", Category.TEMPLATE, "crossbow", Cost.parse("10E")));
+        // Templates and unique items can mix in modest amounts of emerald / diamond (they also drop from refreshing supply crates)
+        items.add(new ShopItem("template_protection", Category.TEMPLATE, "protection", Cost.parse("4E+10I")));
+        items.add(new ShopItem("template_sharpness", Category.TEMPLATE, "sharpness", Cost.parse("4E+10I")));
+        items.add(new ShopItem("template_archery", Category.TEMPLATE, "archery", Cost.parse("3E+10W")));
+        items.add(new ShopItem("template_efficiency", Category.TEMPLATE, "efficiency", Cost.parse("3E+8I+10W")));
+        items.add(new ShopItem("template_maul", Category.TEMPLATE, "maul", Cost.parse("6E+1D+14I")));
+        items.add(new ShopItem("template_wind_burst", Category.TEMPLATE, "wind_burst", Cost.parse("5E+1D+10W")));
+        items.add(new ShopItem("template_harness", Category.TEMPLATE, "harness", Cost.parse("5E+1D+10W")));
+        // Rules §9.6: the Crossbow Template is disabled by default
+        items.add(new ShopItem("template_crossbow", Category.TEMPLATE, "crossbow", Cost.parse("4E+10I")));
 
-        // Unique items: the rules do not specify prices; the following are configurable defaults
-        items.add(new ShopItem("teleport_hook", Category.UNIQUE, "teleport_hook", Cost.parse("6E")));
-        items.add(new ShopItem("catapult", Category.UNIQUE, "catapult", Cost.parse("5E")));
-        items.add(new ShopItem("rapid_crossbow", Category.UNIQUE, "rapid_crossbow", Cost.parse("6E")));
-        items.add(new ShopItem("heavy_crossbow", Category.UNIQUE, "heavy_crossbow", Cost.parse("7E+1D")));
+        // Unique items: modest emerald / diamond prices with legacy wood / coal / iron
+        items.add(new ShopItem("teleport_hook", Category.UNIQUE, "teleport_hook", Cost.parse("1D+5I+20W")));
+        items.add(new ShopItem("catapult", Category.UNIQUE, "catapult", Cost.parse("5E+15I+10W")));
+        items.add(new ShopItem("rapid_crossbow", Category.UNIQUE, "rapid_crossbow", Cost.parse("1D+15I+10W")));
+        items.add(new ShopItem("heavy_crossbow", Category.UNIQUE, "heavy_crossbow", Cost.parse("1D+15I+10W")));
         return items;
     }
 

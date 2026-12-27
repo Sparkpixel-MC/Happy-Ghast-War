@@ -83,21 +83,27 @@ public final class CrateLoot {
         List<Loot> loot = new ArrayList<>();
         switch (tier) {
             case NORMAL -> {
-                loot.add(currency(Currency.EMERALD, between(random, 2, 5)));
-                if (random.nextInt(100) < 30) {
+                // Core trade resources (wood / coal / iron) plus everyday supplies; each entry becomes its own slot
+                loot.add(currency(Currency.WOOD, between(random, 6, 10)));
+                loot.add(currency(Currency.COAL, between(random, 6, 10)));
+                loot.add(currency(Currency.IRON, between(random, 3, 6)));
+                loot.add(currency(Currency.EMERALD, between(random, 2, 4)));
+                loot.add(item("COOKED_BEEF", between(random, 4, 8)));
+                loot.add(item("BREAD", between(random, 4, 8)));
+                loot.add(item("TORCH", between(random, 8, 16)));
+                loot.add(item("ARROW", between(random, 8, 16)));
+                loot.add(item("COPPER_INGOT", between(random, 3, 6)));
+                loot.add(item("GOLD_INGOT", between(random, 2, 4)));
+                loot.add(item("BAKED_POTATO", between(random, 4, 8)));
+                loot.add(item("STICK", between(random, 8, 16)));
+                loot.add(item("LEATHER", between(random, 2, 5)));
+                if (random.nextInt(100) < 40) {
                     loot.add(currency(Currency.DIAMOND, 1));
                 }
-                if (random.nextInt(100) < 10) {
-                    loot.add(currency(Currency.WIND_CHARGE, 1));
+                if (random.nextInt(100) < 25) {
+                    loot.add(currency(Currency.WIND_CHARGE, between(random, 1, 2)));
                 }
-                // Common supply items
-                if (random.nextInt(100) < 50) {
-                    loot.add(item("COAL", between(random, 4, 8)));
-                }
-                if (random.nextInt(100) < 40) {
-                    loot.add(item("OAK_LOG", between(random, 4, 8)));
-                }
-                if (random.nextInt(100) < 15) {
+                if (random.nextInt(100) < 20) {
                     loot.add(item("GOLDEN_APPLE", 1));
                 }
                 if (random.nextInt(100) < 10) {
@@ -105,49 +111,64 @@ public final class CrateLoot {
                 }
             }
             case RARE -> {
+                loot.add(currency(Currency.WOOD, between(random, 10, 16)));
+                loot.add(currency(Currency.COAL, between(random, 10, 16)));
+                loot.add(currency(Currency.IRON, between(random, 6, 10)));
                 loot.add(currency(Currency.EMERALD, between(random, 4, 8)));
+                loot.add(item("GOLD_INGOT", between(random, 4, 8)));
+                loot.add(item("COPPER_INGOT", between(random, 6, 12)));
+                loot.add(item("REDSTONE", between(random, 8, 16)));
+                loot.add(item("LAPIS_LAZULI", between(random, 6, 12)));
+                loot.add(item("QUARTZ", between(random, 4, 8)));
+                loot.add(item("COOKED_BEEF", between(random, 8, 12)));
+                loot.add(item("BREAD", between(random, 4, 8)));
+                loot.add(item("TORCH", between(random, 12, 24)));
+                loot.add(item("ARROW", between(random, 12, 24)));
+                loot.add(item("GOLDEN_APPLE", 1));
                 if (random.nextInt(100) < 60) {
-                    loot.add(currency(Currency.DIAMOND, 1));
+                    loot.add(currency(Currency.DIAMOND, between(random, 1, 2)));
+                }
+                if (random.nextInt(100) < 35) {
+                    loot.add(currency(Currency.WIND_CHARGE, between(random, 1, 2)));
                 }
                 if (random.nextInt(100) < 25) {
                     loot.add(currency(Currency.HEAVY_CORE, 1));
                 }
-                if (random.nextInt(100) < 10) {
+                if (random.nextInt(100) < 20) {
                     loot.add(currency(Currency.TEMPLATE_SHARD, 1));
                 }
-                if (random.nextInt(100) < 20) {
-                    loot.add(currency(Currency.WIND_CHARGE, between(random, 1, 2)));
-                }
-                if (random.nextInt(100) < 60) {
-                    loot.add(item("COAL", between(random, 8, 16)));
-                }
-                if (random.nextInt(100) < 50) {
-                    loot.add(item("OAK_LOG", between(random, 8, 16)));
-                }
                 if (random.nextInt(100) < 30) {
-                    loot.add(item("GOLDEN_APPLE", between(random, 1, 2)));
-                }
-                if (random.nextInt(100) < 25) {
                     loot.add(item("DIAMOND_SWORD", 1));
+                }
+                if (random.nextInt(100) < 20) {
+                    loot.add(item("DIAMOND_PICKAXE", 1));
                 }
             }
             case CENTER -> {
+                loot.add(currency(Currency.WOOD, between(random, 16, 24)));
+                loot.add(currency(Currency.COAL, between(random, 16, 24)));
+                loot.add(currency(Currency.IRON, between(random, 10, 16)));
                 loot.add(currency(Currency.EMERALD, between(random, 6, 10)));
                 loot.add(currency(Currency.DIAMOND, 2));
-                loot.add(currency(Currency.HEAVY_CORE, 1));
                 loot.add(currency(Currency.WIND_CHARGE, between(random, 2, 3)));
+                loot.add(currency(Currency.HEAVY_CORE, 1));
+                loot.add(item("GOLD_BLOCK", between(random, 1, 2)));
+                loot.add(item("GOLD_INGOT", between(random, 8, 12)));
+                loot.add(item("GOLDEN_APPLE", 2));
+                loot.add(item("DIAMOND_SWORD", 1));
+                loot.add(item("ENCHANTED_GOLDEN_APPLE", 1));
+                loot.add(item("COOKED_BEEF", between(random, 8, 12)));
+                if (random.nextInt(100) < 50) {
+                    loot.add(currency(Currency.TEMPLATE_SHARD, 1));
+                }
                 if (random.nextInt(100) < 20) {
                     List<TemplateType> pool = opts.enabledTemplates().isEmpty() ? ruleTemplates() : opts.enabledTemplates();
                     loot.add(new Loot(LootKind.TEMPLATE, pool.get(random.nextInt(pool.size())).id(), 1));
                 }
-                // Rules §11.1: center crate rare drop of a unique item
+                // Center crate rare drop of a unique item
                 if (!opts.enabledUniques().isEmpty() && random.nextDouble() < opts.centerUniqueChance()) {
                     loot.add(new Loot(LootKind.UNIQUE, opts.enabledUniques().get(random.nextInt(opts.enabledUniques().size())), 1));
                 }
-                loot.add(item("COAL", between(random, 12, 24)));
-                loot.add(item("OAK_LOG", between(random, 12, 24)));
-                loot.add(item("GOLDEN_APPLE", 2));
-                loot.add(item("DIAMOND_SWORD", 1));
             }
         }
         return loot;

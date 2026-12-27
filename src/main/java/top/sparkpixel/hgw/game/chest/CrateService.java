@@ -131,11 +131,25 @@ public final class CrateService implements Listener {
         Inventory inventory = container.getInventory();
         inventory.clear();
         Language language = plugin.getLanguage(null);
+        List<ItemStack> stacks = new ArrayList<>();
         for (Loot loot : CrateLoot.roll(tier, ThreadLocalRandom.current(), plugin.ruleConfig().crateSettings())) {
-            List<ItemStack> stacks = toItems(loot, language);
-            for (ItemStack stack : stacks) {
-                Map<Integer, ItemStack> leftover = inventory.addItem(stack);
-                if (!leftover.isEmpty()) {
+            stacks.addAll(toItems(loot, language));
+        }
+        // Scatter the stacks over random slots so the crate looks full and items are not lined up together
+        java.util.Random random = ThreadLocalRandom.current();
+        java.util.Collections.shuffle(stacks, random);
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < inventory.getSize(); i++) {
+            slots.add(i);
+        }
+        java.util.Collections.shuffle(slots, random);
+        int slotIndex = 0;
+        for (ItemStack stack : stacks) {
+            while (slotIndex < slots.size()) {
+                int slot = slots.get(slotIndex++);
+                ItemStack existing = inventory.getItem(slot);
+                if (existing == null || existing.getType().isAir()) {
+                    inventory.setItem(slot, stack);
                     break;
                 }
             }

@@ -2157,20 +2157,14 @@ public class Arena {
         if (world == null) return null;
         Location center = arenaConfig.getCenter();
         if (center == null || center.getWorld() == null) return null;
-        Random random = new Random();
-        for (int i = 0; i < 10; i++) {
-            double x = center.getX() + random.nextInt(101) - 50;
-            double z = center.getZ() + random.nextInt(101) - 50;
-            Location testLoc = new Location(world, x, 0, z);
-            testLoc.setY(world.getHighestBlockYAt((int) x, (int) z) + 1);
-            if (isWithinArenaBounds(testLoc) && testLoc.getY() > world.getMinHeight() + 1) {
-                return testLoc;
-            }
+        // Drop exactly at the configured center (setcenter) on the surface
+        int x = center.getBlockX();
+        int z = center.getBlockZ();
+        Location location = new Location(world, x + 0.5, world.getHighestBlockYAt(x, z) + 1, z + 0.5);
+        if (location.getY() <= world.getMinHeight() + 1) {
+            location.setY(center.getY() + 1);
         }
-        // Fall back to the center surface if no safe location is found
-        Location fallback = center.clone();
-        fallback.setY(world.getHighestBlockYAt(center.getBlockX(), center.getBlockZ()) + 1);
-        return fallback;
+        return location;
     }
 
     private boolean isWithinArenaBounds(Location location) {

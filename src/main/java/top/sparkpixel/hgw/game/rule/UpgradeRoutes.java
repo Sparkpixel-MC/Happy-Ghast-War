@@ -120,8 +120,8 @@ public final class UpgradeRoutes {
     private UpgradeRoutes() {
     }
 
-    /** Rule §9.1: when netherite is not introduced, 1NA is replaced by 2HC + 2D */
-    public static final Cost NETHERITE_SUBSTITUTE = Cost.of(Currency.HEAVY_CORE, 2, Currency.DIAMOND, 2);
+    /** When netherite is not introduced, 1NA is replaced by 5I + 5C + 5W (legacy material economy) */
+    public static final Cost NETHERITE_SUBSTITUTE = Cost.of(Currency.IRON, 5, Currency.COAL, 5, Currency.WOOD, 5);
 
     private static final Map<Route, List<Step>> TABLE = buildTable();
 
@@ -150,68 +150,69 @@ public final class UpgradeRoutes {
     }
 
     static {
+        // Prices follow the legacy material economy: W = wood (OAK_LOG), C = coal, I = iron ingot, NA = netherite ingot
         // 9.1 Armor (per piece)
-        step(Route.PROTECTION, 0, 1, "2E", MaterialRule.NONE, e("protection", 1));
-        step(Route.PROTECTION, 1, 2, "4E", MaterialRule.NONE, e("protection", 2));
-        step(Route.PROTECTION, 2, 3, "2D+4E", MaterialRule.NONE, e("protection", 3));
-        step(Route.PROTECTION, 3, 4, "3D+6E", MaterialRule.NONE, e("protection", 4));
-        step(Route.PROTECTION, 4, 5, "1NA+3D+5E", MaterialRule.TO_NETHERITE, e("protection", 5));
-        step(Route.PROTECTION, 5, 6, "2HC+4D+8E", MaterialRule.NONE, e("protection", 6));
-        step(Route.PROTECTION, 6, 7, "3HC+6D+10E", MaterialRule.NONE, e("protection", 7));
+        step(Route.PROTECTION, 0, 1, "5I", MaterialRule.NONE, e("protection", 1));
+        step(Route.PROTECTION, 1, 2, "7I+10C", MaterialRule.NONE, e("protection", 2));
+        step(Route.PROTECTION, 2, 3, "10I+15C", MaterialRule.NONE, e("protection", 3));
+        step(Route.PROTECTION, 3, 4, "12I+20C+15W", MaterialRule.NONE, e("protection", 4));
+        step(Route.PROTECTION, 4, 5, "7NA+10I", MaterialRule.TO_NETHERITE, e("protection", 5));
+        step(Route.PROTECTION, 5, 6, "15I+25C+25W", MaterialRule.NONE, e("protection", 6));
+        step(Route.PROTECTION, 6, 7, "25I+35C+35W", MaterialRule.NONE, e("protection", 7));
 
         // 9.2 Sword / axe / spear
-        step(Route.SHARPNESS, 0, 1, "2E", MaterialRule.NONE, e("sharpness", 1));
-        step(Route.SHARPNESS, 1, 3, "4E", MaterialRule.NONE, e("sharpness", 3));
-        step(Route.SHARPNESS, 3, 5, "2D+4E", MaterialRule.OPTIONAL_NETHERITE, e("sharpness", 5));
-        step(Route.SHARPNESS, 5, 7, "1HC+3D+6E", MaterialRule.NONE, e("sharpness", 7));
+        step(Route.SHARPNESS, 0, 1, "5I", MaterialRule.NONE, e("sharpness", 1));
+        step(Route.SHARPNESS, 1, 3, "8I+15W", MaterialRule.NONE, e("sharpness", 3));
+        step(Route.SHARPNESS, 3, 5, "10I+10C+20W", MaterialRule.OPTIONAL_NETHERITE, e("sharpness", 5));
+        step(Route.SHARPNESS, 5, 7, "8NA", MaterialRule.NONE, e("sharpness", 7));
 
         // 9.3 Bow (Infinity + Power; "Infinity" can be configured as "Unbreaking III")
-        step(Route.ARCHERY, 0, 1, "2E", MaterialRule.NONE, e("infinity", 1), e("power", 1));
-        step(Route.ARCHERY, 1, 3, "4E", MaterialRule.NONE, e("infinity", 1), e("power", 3));
-        step(Route.ARCHERY, 3, 5, "2D+4E", MaterialRule.NONE, e("infinity", 1), e("power", 5));
-        step(Route.ARCHERY, 5, 7, "1HC+3D+6E", MaterialRule.NONE, e("infinity", 1), e("power", 7));
+        step(Route.ARCHERY, 0, 1, "5W", MaterialRule.NONE, e("infinity", 1), e("power", 1));
+        step(Route.ARCHERY, 1, 3, "10W+5I", MaterialRule.NONE, e("infinity", 1), e("power", 3));
+        step(Route.ARCHERY, 3, 5, "15W+10I+10C", MaterialRule.NONE, e("infinity", 1), e("power", 5));
+        step(Route.ARCHERY, 5, 7, "20W+15I+15C", MaterialRule.NONE, e("infinity", 1), e("power", 7));
 
         // 9.4 Pickaxe (Efficiency VII is the design cap; configurable to V)
-        step(Route.EFFICIENCY, 0, 1, "2E", MaterialRule.NONE, e("efficiency", 1));
-        step(Route.EFFICIENCY, 1, 3, "4E", MaterialRule.NONE, e("efficiency", 3));
-        step(Route.EFFICIENCY, 3, 5, "2D+4E", MaterialRule.NONE, e("efficiency", 5));
-        step(Route.EFFICIENCY, 5, 7, "1HC+3D+6E", MaterialRule.NONE, e("efficiency", 7));
+        step(Route.EFFICIENCY, 0, 1, "5I", MaterialRule.NONE, e("efficiency", 1));
+        step(Route.EFFICIENCY, 1, 3, "10I+20W", MaterialRule.NONE, e("efficiency", 3));
+        step(Route.EFFICIENCY, 3, 5, "15I+25W+15C", MaterialRule.NONE, e("efficiency", 5));
+        step(Route.EFFICIENCY, 5, 7, "5NA+20C", MaterialRule.NONE, e("efficiency", 7));
 
         // 9.6 Crossbow (optional design, disabled by default)
-        step(Route.CROSSBOW, 0, 1, "2E", MaterialRule.NONE, e("quick_charge", 1));
-        step(Route.CROSSBOW, 1, 3, "4E", MaterialRule.NONE, e("quick_charge", 3));
-        step(Route.CROSSBOW, 3, 5, "2D+4E", MaterialRule.NONE, e("quick_charge", 5), e("piercing", 2));
-        step(Route.CROSSBOW, 5, 7, "1HC+3D+6E", MaterialRule.NONE, e("quick_charge", 7), e("piercing", 4));
+        step(Route.CROSSBOW, 0, 1, "5I+5W", MaterialRule.NONE, e("quick_charge", 1));
+        step(Route.CROSSBOW, 1, 3, "10I+10W+5C", MaterialRule.NONE, e("quick_charge", 3));
+        step(Route.CROSSBOW, 3, 5, "15I+15W+10C", MaterialRule.NONE, e("quick_charge", 5), e("piercing", 2));
+        step(Route.CROSSBOW, 5, 7, "20I+20W+20C", MaterialRule.NONE, e("quick_charge", 7), e("piercing", 4));
 
-        // 10.1 Harness
-        step(Route.HARNESS, 0, 1, "2WC", MaterialRule.NONE);
-        step(Route.HARNESS, 1, 2, "2WC+2E", MaterialRule.NONE);
-        step(Route.HARNESS, 2, 3, "2WC+2D", MaterialRule.NONE);
-        step(Route.HARNESS, 3, 4, "3WC+2HC", MaterialRule.NONE);
+        // 10.1 Harness (legacy Ghast upgrade prices)
+        step(Route.HARNESS, 0, 1, "20W", MaterialRule.NONE);
+        step(Route.HARNESS, 1, 2, "30W+10I", MaterialRule.NONE);
+        step(Route.HARNESS, 2, 3, "30I+20C", MaterialRule.NONE);
+        step(Route.HARNESS, 3, 4, "5NA+20C+20W", MaterialRule.NONE);
 
         // 9.5 Mace: unlock + wind burst unlock
-        step(Route.MAUL_UNLOCK, 0, 1, "2D", MaterialRule.NONE);
-        step(Route.MAUL_WIND_UNLOCK, 0, 1, "2WC", MaterialRule.NONE);
+        step(Route.MAUL_UNLOCK, 0, 1, "10I+10C", MaterialRule.NONE);
+        step(Route.MAUL_WIND_UNLOCK, 0, 1, "10W+10C", MaterialRule.NONE);
 
         // 9.5.1 Sharpness line
-        step(Route.MAUL_SHARPNESS, 0, 1, "2E", MaterialRule.NONE, e("sharpness", 1));
-        step(Route.MAUL_SHARPNESS, 1, 2, "4E+1D", MaterialRule.NONE, e("sharpness", 3));
-        step(Route.MAUL_SHARPNESS, 2, 3, "1HC+2D+4E", MaterialRule.NONE, e("sharpness", 5));
-        step(Route.MAUL_SHARPNESS, 3, 4, "2HC+3D+6E", MaterialRule.NONE, e("sharpness", 7));
+        step(Route.MAUL_SHARPNESS, 0, 1, "5I", MaterialRule.NONE, e("sharpness", 1));
+        step(Route.MAUL_SHARPNESS, 1, 2, "8I+10W", MaterialRule.NONE, e("sharpness", 3));
+        step(Route.MAUL_SHARPNESS, 2, 3, "12I+15W+10C", MaterialRule.NONE, e("sharpness", 5));
+        step(Route.MAUL_SHARPNESS, 3, 4, "15I+20W+20C", MaterialRule.NONE, e("sharpness", 7));
 
         // 9.5.2 Density line
-        step(Route.MAUL_DENSITY, 0, 1, "2D", MaterialRule.NONE, e("density", 2));
-        step(Route.MAUL_DENSITY, 1, 2, "2D+2E", MaterialRule.NONE, e("density", 3));
-        step(Route.MAUL_DENSITY, 2, 3, "1HC+2D+4E", MaterialRule.NONE, e("density", 5));
+        step(Route.MAUL_DENSITY, 0, 1, "10C", MaterialRule.NONE, e("density", 2));
+        step(Route.MAUL_DENSITY, 1, 2, "10C+5I", MaterialRule.NONE, e("density", 3));
+        step(Route.MAUL_DENSITY, 2, 3, "15C+10I+10W", MaterialRule.NONE, e("density", 5));
 
         // 9.5.3 Breach line
-        step(Route.MAUL_BREACH, 0, 1, "2D", MaterialRule.NONE, e("breach", 2));
-        step(Route.MAUL_BREACH, 1, 2, "2D+2E", MaterialRule.NONE, e("breach", 3));
-        step(Route.MAUL_BREACH, 2, 3, "1HC+2D+4E", MaterialRule.NONE, e("breach", 4));
+        step(Route.MAUL_BREACH, 0, 1, "10W", MaterialRule.NONE, e("breach", 2));
+        step(Route.MAUL_BREACH, 1, 2, "10W+5I", MaterialRule.NONE, e("breach", 3));
+        step(Route.MAUL_BREACH, 2, 3, "15W+10I+10C", MaterialRule.NONE, e("breach", 4));
 
         // 9.5.4 Wind burst line (requires binding the wind burst template first)
-        step(Route.MAUL_WIND_BURST, 0, 1, "2WC", MaterialRule.NONE, e("wind_burst", 1));
-        step(Route.MAUL_WIND_BURST, 1, 2, "2WC+2D", MaterialRule.NONE, e("wind_burst", 2));
+        step(Route.MAUL_WIND_BURST, 0, 1, "10W+5C", MaterialRule.NONE, e("wind_burst", 1));
+        step(Route.MAUL_WIND_BURST, 1, 2, "10W+5C+5I", MaterialRule.NONE, e("wind_burst", 2));
     }
 
     /** All steps of a route (with configurable options applied) */

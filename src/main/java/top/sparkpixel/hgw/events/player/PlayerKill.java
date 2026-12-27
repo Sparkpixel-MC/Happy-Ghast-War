@@ -82,7 +82,7 @@ public class PlayerKill implements Listener {
                 UniqueItem item = pool.get(random.nextInt(pool.size()));
                 killer.getInventory().addItem(ghastWar.uniques().create(item, language));
                 Text.send(killer, RuleText.line(language, "kill.unique-reward", "{item}").replaceText(config ->
-                        config.match("{item}").replacement(RuleText.uniqueName(language, item))));
+                        config.matchLiteral("{item}").replacement(RuleText.uniqueName(language, item))));
             }
         }
         if (random.nextDouble() < rules.killShardChance()) {

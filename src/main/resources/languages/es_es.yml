@@ -257,6 +257,9 @@ scoreboard:
 # ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
 rules:
   currency:
+    wood: 'Madera'
+    coal: 'Carbón'
+    iron: 'Lingote de hierro'
     emerald: 'Esmeralda'
     diamond: 'Diamante'
     heavy_core: 'Núcleo pesado'

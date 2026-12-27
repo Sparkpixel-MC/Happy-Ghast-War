@@ -87,7 +87,9 @@ public final class ShopGUI implements Listener {
     /** In the equipment catalog, the four armor pieces come after the seven weapons/tools */
     private static final int ARMOR_OFFSET = 7;
     private static final int[] ARMOR_SLOTS = {19, 20, 21, 22};
-    private static final int[] MATERIAL_SLOTS = {25, 26, 27, 28, 29};
+    private static final int[] MATERIAL_SLOTS = {23, 25, 26, 27, 28, 29};
+    /** Number of arrows given per shop purchase */
+    private static final int ARROW_BUNDLE = 16;
     private static final int[] TEMPLATE_SLOTS = {30, 31, 32, 33, 34, 35, 36, 37};
     private static final int[] UNIQUE_SLOTS = {40, 41, 42, 43};
     private static final int SLOT_TEAM_CHEST = 45;
@@ -313,6 +315,9 @@ public final class ShopGUI implements Listener {
                 int limit = plugin.ruleConfig().carryLimit(currency);
                 if (limit > 0) {
                     lore.add(RuleText.line(language, "shop.carry", String.valueOf(limit)));
+                }
+                if ("ARROW".equalsIgnoreCase(item.payload())) {
+                    lore.add(Text.mm("<gray>x" + ARROW_BUNDLE));
                 }
             }
             case TEMPLATE -> {
@@ -638,7 +643,10 @@ public final class ShopGUI implements Listener {
                 bought = Component.translatable("item.minecraft." + item.payload().toLowerCase(Locale.ROOT));
             }
             case MATERIAL -> {
-                if (currency == null) {
+                if ("ARROW".equalsIgnoreCase(item.payload())) {
+                    player.getInventory().addItem(new ItemStack(Material.ARROW, ARROW_BUNDLE));
+                    bought = Component.translatable("item.minecraft.arrow");
+                } else if (currency == null) {
                     player.getInventory().addItem(new ItemStack(Material.matchMaterial(item.payload())));
                     bought = Component.translatable("item.minecraft." + item.payload().toLowerCase(Locale.ROOT));
                 } else {
@@ -661,7 +669,7 @@ public final class ShopGUI implements Listener {
         }
         SoundUtil.play(player, "arena-join", Sound.ENTITY_PLAYER_LEVELUP, 1, 1.2f);
         Text.send(player, RuleText.line(language, "shop.bought", "{item}").replaceText(config ->
-                config.match("{item}").replacement(bought)));
+                config.matchLiteral("{item}").replacement(bought)));
     }
 
     /** Rules §7.3: 3 template shards → 1 random basic template */
@@ -689,7 +697,7 @@ public final class ShopGUI implements Listener {
         arena.getStatistics().recordUpgradePerformed(player);
         SoundUtil.play(player, "arena-join", Sound.ENTITY_PLAYER_LEVELUP, 1, 1.4f);
         Text.send(player, RuleText.line(language, "shop.craft-done", "{item}").replaceText(config ->
-                config.match("{item}").replacement(RuleText.templateName(language, result))));
+                config.matchLiteral("{item}").replacement(RuleText.templateName(language, result))));
     }
 
     // ---------------------------------------------------------------- Legacy extras (outside the rules, disabled by default)
@@ -796,7 +804,7 @@ public final class ShopGUI implements Listener {
         arena.getStatistics().recordUpgradePerformed(player);
         SoundUtil.play(player, "arena-join", Sound.ENTITY_PLAYER_LEVELUP, 1, 1.2f);
         Text.send(player, RuleText.line(language, "extra.bought", "{item}").replaceText(config ->
-                config.match("{item}").replacement(RuleText.line(language, "extra." + id + ".name"))));
+                config.matchLiteral("{item}").replacement(RuleText.line(language, "extra." + id + ".name"))));
         render(player, holder);
     }
 

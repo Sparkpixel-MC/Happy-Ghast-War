@@ -263,6 +263,9 @@ scoreboard:
 # ---- 3.0 Rules system (shop / smithing table / harness / supply crates / unique items / building / drops / results) ----
 rules:
   currency:
+    wood: 'Wood'
+    coal: 'Coal'
+    iron: 'Iron Ingot'
     emerald: 'Emerald'
     diamond: 'Diamond'
     heavy_core: 'Heavy Core'

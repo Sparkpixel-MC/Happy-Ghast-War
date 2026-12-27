@@ -188,7 +188,7 @@ public final class WorldLifecycleService {
                         + " at close; sending to lobby.");
                 leftover.teleport(plugin.getLobby());
             }
-            tags.sweep(world, false);
+            tags.sweep(world, true);
             boolean unloaded = Bukkit.unloadWorld(worldName, false);
             if (!unloaded) {
                 plugin.getLogger().severe("Failed to unload world " + worldName
