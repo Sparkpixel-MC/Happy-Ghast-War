@@ -132,6 +132,11 @@ public final class UniqueItemService implements Listener {
         int seconds = cooldownSeconds(item);
         if (seconds > 0) {
             player.setCooldown(cooldownKey(item), seconds * 20);
+            // Vanilla item cooldown drives the client-side cooldown sweep animation (like the goat horn)
+            Material material = Material.matchMaterial(item.material());
+            if (material != null) {
+                player.setCooldown(material, seconds * 20);
+            }
         }
     }
 
@@ -190,6 +195,11 @@ public final class UniqueItemService implements Listener {
             event.setCancelled(true);
             if (activeArena(player) != null && !cooling(player, item)) {
                 startCannonCharge(player);
+            }
+        } else if (item == UniqueItem.HEAVY_CROSSBOW) {
+            // Block the shot before the vanilla crossbow fires, so it neither consumes ammo nor plays a failed shot
+            if (activeArena(player) != null && cooling(player, item)) {
+                event.setCancelled(true);
             }
         }
     }
@@ -299,19 +309,23 @@ public final class UniqueItemService implements Listener {
             if (activeArena(player) == null) {
                 continue;
             }
-            for (ItemStack item : player.getInventory().getContents()) {
+            // Modify slots directly: getContents() returns copies, so meta changes made on that array may never reach the inventory
+            ItemStack[] contents = player.getInventory().getContents();
+            for (int slot = 0; slot < contents.length; slot++) {
+                ItemStack item = player.getInventory().getItem(slot);
                 if (item == null || item.getType() != Material.CROSSBOW || HgwItems.unique(item) != UniqueItem.RAPID_CROSSBOW
                         || !(item.getItemMeta() instanceof CrossbowMeta meta) || meta.hasChargedProjectiles()) {
                     continue;
                 }
                 if (!player.getInventory().containsAtLeast(new ItemStack(Material.ARROW), 1)) {
-                    break;
+                    return;
                 }
                 player.getInventory().removeItem(new ItemStack(Material.ARROW));
                 meta.addChargedProjectile(new ItemStack(Material.ARROW));
                 item.setItemMeta(meta);
+                player.getInventory().setItem(slot, item);
                 SoundUtil.play(player, "crossbow-load", Sound.ITEM_CROSSBOW_LOADING_END, 0.6f, 1.4f);
-                break;
+                return;
             }
         }
     }
@@ -322,7 +336,10 @@ public final class UniqueItemService implements Listener {
         if (!(event.getEntity() instanceof Arrow arrow) || !(arrow.getShooter() instanceof Player player)) {
             return;
         }
-        if (uniqueIn(player, EquipmentSlot.HAND) != UniqueItem.HEAVY_CROSSBOW || activeArena(player) == null) {
+        // The crossbow may be held in either hand
+        boolean heavy = uniqueIn(player, EquipmentSlot.HAND) == UniqueItem.HEAVY_CROSSBOW
+                || HgwItems.unique(player.getInventory().getItemInOffHand()) == UniqueItem.HEAVY_CROSSBOW;
+        if (!heavy || activeArena(player) == null) {
             return;
         }
         if (player.getCooldown(cooldownKey(UniqueItem.HEAVY_CROSSBOW)) > 0) {

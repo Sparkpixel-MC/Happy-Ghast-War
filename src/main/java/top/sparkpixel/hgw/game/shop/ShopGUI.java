@@ -118,6 +118,8 @@ public final class ShopGUI implements Listener {
     /** Purchase counts per team per template type: one set per match */
     private final TemplateLimits.Tracker tracker = new TemplateLimits.Tracker();
     private final Map<UUID, Context> contexts = new HashMap<>();
+    /** Last error-notice timestamp per player (throttles repeated failure messages while supplies are tapped) */
+    private final Map<UUID, Long> lastNotify = new HashMap<>();
 
     public ShopGUI(HappyGhastWar plugin, Arena arena) {
         this.plugin = plugin;
@@ -133,7 +135,19 @@ public final class ShopGUI implements Listener {
     /** New match starting: clear purchase counts and close interfaces left over from the previous match */
     public void reset() {
         tracker.clear();
+        lastNotify.clear();
         closeAll();
+    }
+
+    /** Send an error/notice message at most once per 800 ms per player to prevent chat spam on rapid clicks */
+    private void notifyThrottled(Player player, String message) {
+        long now = System.currentTimeMillis();
+        Long last = lastNotify.get(player.getUniqueId());
+        if (last != null && now - last < 800L) {
+            return;
+        }
+        lastNotify.put(player.getUniqueId(), now);
+        Text.send(player, message);
     }
 
     public TemplateLimits.Tracker tracker() {
@@ -457,27 +471,42 @@ public final class ShopGUI implements Listener {
             return;
         }
         int slot = event.getSlot();
-        SoundUtil.play(player, "upgrade-click", Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1);
+        RuleConfig rules = plugin.ruleConfig();
 
         if (holder.page == Page.EXTRAS) {
             if (slot == SLOT_EXTRAS) {
+                SoundUtil.play(player, "upgrade-click", Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1);
                 holder.page = Page.MAIN;
                 render(player, holder);
                 return;
             }
             int index = indexOf(EXTRA_SLOTS, slot);
             if (index >= 0) {
+                SoundUtil.play(player, "upgrade-click", Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1);
                 buyExtra(player, context, holder, EXTRA_IDS[index]);
             }
+            // Background glass / empty slots: no sound, no action
             return;
         }
 
-        RuleConfig rules = plugin.ruleConfig();
+        // Clicking background glass or empty slots must stay silent and do nothing
+        boolean actionable = switch (slot) {
+            case SLOT_HARNESS, SLOT_NITRO -> context.ghast() != null;
+            case SLOT_TEAM_CHEST, SLOT_SHARD_CRAFT, SLOT_FORGE -> true;
+            case SLOT_EXTRAS, SLOT_ARROW_MAKER -> rules.isLegacyExtras();
+            case SLOT_SNOW -> rules.isLegacyExtras() && context.ghast() != null;
+            default -> shelfItem(rules.shop(), slot) != null;
+        };
+        if (!actionable) {
+            return;
+        }
+        SoundUtil.play(player, "upgrade-click", Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1);
+
         if (slot == SLOT_HARNESS) {
             // Harness upgrade (Rules §10)
             if (context.ghast() != null) {
                 if (context.preview()) {
-                    Text.send(player, RuleText.raw(plugin.getLanguage(player), "shop.preview-only"));
+                    notifyThrottled(player, RuleText.raw(plugin.getLanguage(player), "shop.preview-only"));
                 } else if (arena.systems().harness().upgrade(player, context.ghast())) {
                     render(player, holder);
                 }
@@ -487,7 +516,7 @@ public final class ShopGUI implements Listener {
         if (slot == SLOT_NITRO) {
             if (context.ghast() != null) {
                 if (context.preview()) {
-                    Text.send(player, RuleText.raw(plugin.getLanguage(player), "shop.preview-only"));
+                    notifyThrottled(player, RuleText.raw(plugin.getLanguage(player), "shop.preview-only"));
                 } else if (arena.getSkillManager().activateNitro(context.ghast(), player)) {
                     render(player, holder);
                 }
@@ -500,7 +529,7 @@ public final class ShopGUI implements Listener {
                     player.closeInventory();
                     arena.teamChest.openTeamChest(player, context.team());
                 } else {
-                    Text.send(player, RuleText.raw(plugin.getLanguage(player), "shop.need-team"));
+                    notifyThrottled(player, RuleText.raw(plugin.getLanguage(player), "shop.need-team"));
                 }
                 return;
             }
@@ -581,6 +610,7 @@ public final class ShopGUI implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder(false) instanceof ShopHolder holder && holder.gui == this) {
             contexts.remove(event.getPlayer().getUniqueId());
+            lastNotify.remove(event.getPlayer().getUniqueId());
         }
     }
 
@@ -600,7 +630,7 @@ public final class ShopGUI implements Listener {
         RuleConfig rules = plugin.ruleConfig();
         EconomyService economy = plugin.economy();
         if (context.preview()) {
-            Text.send(player, RuleText.raw(language, "shop.preview-only"));
+            notifyThrottled(player, RuleText.raw(language, "shop.preview-only"));
             return;
         }
 
@@ -608,30 +638,30 @@ public final class ShopGUI implements Listener {
                 ? TemplateType.byId(item.payload()) : null;
         if (template != null) {
             if (context.team() == null) {
-                Text.send(player, RuleText.raw(language, "shop.need-team"));
+                notifyThrottled(player, RuleText.raw(language, "shop.need-team"));
                 return;
             }
             if (!tracker.canPurchase(context.team().getTeams().name(), template, rules.templateLimits())) {
-                Text.send(player, RuleText.raw(language, "shop.limit-reached",
-                        RuleText.raw(language, "template." + template.id()),
+                notifyThrottled(player, RuleText.raw(language, "shop.limit-reached",
+                        RuleText.raw(language, "template." + template.id() + ".name"),
                         String.valueOf(rules.templateLimits().limit(template))));
                 return;
             }
         }
         UniqueItem unique = item.category() == ShopCatalog.Category.UNIQUE ? UniqueItem.byId(item.payload()) : null;
         if (unique != null && !plugin.uniques().canCarry(player, unique)) {
-            Text.send(player, RuleText.raw(language, "unique.carry", String.valueOf(rules.uniqueCarryLimit())));
+            notifyThrottled(player, RuleText.raw(language, "unique.carry", String.valueOf(rules.uniqueCarryLimit())));
             return;
         }
         Currency currency = item.category() == ShopCatalog.Category.MATERIAL
                 ? EconomyService.payloadCurrency(item.payload()) : null;
         if (currency != null && !economy.withinCarryLimit(player, currency, 1)) {
-            Text.send(player, RuleText.raw(language, "shop.carry-reached",
+            notifyThrottled(player, RuleText.raw(language, "shop.carry-reached",
                     RuleText.currencyRaw(language, currency), String.valueOf(rules.carryLimit(currency))));
             return;
         }
         if (!economy.take(player, item.price())) {
-            Text.send(player, RuleText.raw(language, "shop.not-enough",
+            notifyThrottled(player, RuleText.raw(language, "shop.not-enough",
                     plain(economy.missing(player, item.price()))));
             return;
         }
@@ -676,14 +706,14 @@ public final class ShopGUI implements Listener {
     private void craftShards(Player player, Context context) {
         Language language = plugin.getLanguage(player);
         if (context.preview()) {
-            Text.send(player, RuleText.raw(language, "shop.preview-only"));
+            notifyThrottled(player, RuleText.raw(language, "shop.preview-only"));
             return;
         }
         EconomyService economy = plugin.economy();
         int needed = CrateLoot.SHARDS_PER_TEMPLATE;
         int have = economy.wallet(player).getOrDefault(Currency.TEMPLATE_SHARD, 0);
         if (have < needed) {
-            Text.send(player, RuleText.raw(language, "shop.craft-need", String.valueOf(needed), String.valueOf(have)));
+            notifyThrottled(player, RuleText.raw(language, "shop.craft-need", String.valueOf(needed), String.valueOf(have)));
             return;
         }
         economy.take(player, Cost.of(Currency.TEMPLATE_SHARD, needed));
@@ -705,14 +735,14 @@ public final class ShopGUI implements Listener {
     private void buyExtra(Player player, Context context, ShopHolder holder, String id) {
         Language language = plugin.getLanguage(player);
         if (context.preview()) {
-            Text.send(player, RuleText.raw(language, "shop.preview-only"));
+            notifyThrottled(player, RuleText.raw(language, "shop.preview-only"));
             return;
         }
         EconomyService economy = plugin.economy();
         if (id.equals("arrow_maker")) {
             ItemStack log = firstLog(player);
             if (log == null) {
-                Text.send(player, RuleText.raw(language, "extra.arrow_maker.need-log"));
+                notifyThrottled(player, RuleText.raw(language, "extra.arrow_maker.need-log"));
                 return;
             }
             consumeOne(log);
@@ -722,19 +752,19 @@ public final class ShopGUI implements Listener {
             return;
         }
         if ((id.equals("soul_health") || id.equals("soul_armor")) && context.ghast() == null) {
-            Text.send(player, RuleText.raw(language, "extra.need-ghast"));
+            notifyThrottled(player, RuleText.raw(language, "extra.need-ghast"));
             return;
         }
         if (id.equals("shield") && HgwItems.hasFlag(shieldOf(player), EXTRA_FLAG, EXTRA_ALLOY_SHIELD)) {
-            Text.send(player, RuleText.raw(language, "shop.maxed"));
+            notifyThrottled(player, RuleText.raw(language, "shop.maxed"));
             return;
         }
         if (id.equals("cannon") && !plugin.uniques().canCarry(player, UniqueItem.CANNON)) {
-            Text.send(player, RuleText.raw(language, "unique.carry", String.valueOf(plugin.ruleConfig().uniqueCarryLimit())));
+            notifyThrottled(player, RuleText.raw(language, "unique.carry", String.valueOf(plugin.ruleConfig().uniqueCarryLimit())));
             return;
         }
         if (id.startsWith("chest_enchant") && chestplateOf(player) == null) {
-            Text.send(player, RuleText.raw(language, "extra.chest_enchant.need-chestplate"));
+            notifyThrottled(player, RuleText.raw(language, "extra.chest_enchant.need-chestplate"));
             return;
         }
         if (id.equals("soul_armor")) {
@@ -745,7 +775,7 @@ public final class ShopGUI implements Listener {
         }
         Cost price = extraPrice(id, player);
         if (price != null && !economy.take(player, price)) {
-            Text.send(player, RuleText.raw(language, "shop.not-enough", plain(economy.missing(player, price))));
+            notifyThrottled(player, RuleText.raw(language, "shop.not-enough", plain(economy.missing(player, price))));
             return;
         }
         switch (id) {
@@ -797,7 +827,7 @@ public final class ShopGUI implements Listener {
                 }
             }
             default -> {
-                Text.send(player, RuleText.raw(language, "shop.maxed"));
+                notifyThrottled(player, RuleText.raw(language, "shop.maxed"));
                 return;
             }
         }

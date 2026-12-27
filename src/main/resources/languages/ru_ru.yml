@@ -385,7 +385,7 @@ rules:
     name: '<gold>Упряжь гаста'
     tier: '<gray>Сейчас: <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>Привязки команды <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>Следующая: <yellow>{1}'
+    next: '<gray>Следующая: <yellow>{0}'
     need-template: '<gray>Для первой привязки нужен 1 шаблон упряжи'
     locked: '<red>Упряжь нельзя снять или заменить'
     not-yours: '<red>Это не гаст вашей команды'

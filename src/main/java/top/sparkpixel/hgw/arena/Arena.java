@@ -1344,6 +1344,10 @@ public class Arena {
                 team.addGhast(ghast);
             }
             for (Player player : team.getPlayers()) {
+                // Every participant enters the match in survival mode (no leftover creative/spectator/flying state)
+                player.setGameMode(org.bukkit.GameMode.SURVIVAL);
+                player.setAllowFlight(false);
+                player.setFlying(false);
                 player.teleport(spawn);
                 player.setPlayerTime(1000, false);
                 player.setPlayerWeather(org.bukkit.WeatherType.CLEAR);
@@ -1457,10 +1461,32 @@ public class Arena {
         refreshHud();
     }
 
+    /** Final shrink radius: never smaller than the furthest team/ghast spawn distance plus a safety margin */
+    private double safeShrinkTargetRadius() {
+        double target = arenaConfig.getTargetRadius();
+        Location center = arenaConfig.getCenter();
+        if (center == null || center.getWorld() == null) return target;
+        double margin = Math.max(10, ghastWar.ruleConfig().spawnGuardRadius() + 4);
+        for (Team team : teams) {
+            for (Location spawn : new Location[]{safeSpawn(team.getTeams()), safeGhastSpawn(team.getTeams())}) {
+                if (spawn == null || spawn.getWorld() == null || !spawn.getWorld().equals(center.getWorld())) continue;
+                double distance = Math.hypot(spawn.getX() - center.getX(), spawn.getZ() - center.getZ());
+                target = Math.max(target, distance + margin);
+            }
+        }
+        target = Math.min(target, arenaConfig.getRadius());
+        if (target > arenaConfig.getTargetRadius()) {
+            ghastWar.getLogger().info("[HGW] Arena " + name + ": shrink target radius raised from "
+                    + arenaConfig.getTargetRadius() + " to " + String.format(java.util.Locale.ROOT, "%.1f", target)
+                    + " so team spawns stay inside the border.");
+        }
+        return target;
+    }
+
     private void enterReduce() {
         int stages = arenaConfig.getShrinkStages();
         int total = arenaConfig.getReduce();
-        shrinkPlan = ShrinkPlan.of(arenaConfig.getRadius(), arenaConfig.getTargetRadius(), stages, total,
+        shrinkPlan = ShrinkPlan.of(arenaConfig.getRadius(), safeShrinkTargetRadius(), stages, total,
                 ghastWar.getConfig().getDouble("shrink.wait-fraction", ShrinkPlan.DEFAULT_WAIT_FRACTION));
         enterStage(gameStage.Reduce, total);
         circleShrinker.startShrinking(shrinkPlan, arenaConfig.getBorderDamage(),
@@ -2157,14 +2183,34 @@ public class Arena {
         if (world == null) return null;
         Location center = arenaConfig.getCenter();
         if (center == null || center.getWorld() == null) return null;
-        // Drop exactly at the configured center (setcenter) on the surface
+        // Drop at the exact configured center (setcenter): keep x/z and prefer the center's own Y so platforms/trees do not shift the crate
         int x = center.getBlockX();
         int z = center.getBlockZ();
-        Location location = new Location(world, x + 0.5, world.getHighestBlockYAt(x, z) + 1, z + 0.5);
-        if (location.getY() <= world.getMinHeight() + 1) {
-            location.setY(center.getY() + 1);
+        int baseY = Math.max(world.getMinHeight() + 1, Math.min(world.getMaxHeight() - 2, center.getBlockY()));
+        // Make sure the target chunk is loaded/generated before reading blocks or highest Y (unloaded chunks otherwise return void heights like -62)
+        world.getChunkAt(new Location(world, x, baseY, z));
+        Location found = null;
+        for (int offset = 0; offset <= 32 && found == null; offset++) {
+            for (int sign = 1; sign >= -1; sign -= 2) {
+                if (offset == 0 && sign < 0) continue;
+                int y = baseY + sign * offset;
+                if (y <= world.getMinHeight() || y >= world.getMaxHeight() - 1) continue;
+                Block at = world.getBlockAt(x, y, z);
+                Block below = world.getBlockAt(x, y - 1, z);
+                if (at.isPassable() && below.getType().isSolid()) {
+                    found = new Location(world, x + 0.5, y, z + 0.5);
+                    break;
+                }
+            }
         }
-        return location;
+        if (found == null) {
+            int highest = world.getHighestBlockYAt(x, z);
+            int y = highest > world.getMinHeight() + 1 ? highest + 1 : baseY;
+            found = new Location(world, x + 0.5, y, z + 0.5);
+        }
+        ghastWar.getLogger().info("[HGW] Airdrop target: center " + center.getBlockX() + "," + center.getBlockY() + ","
+                + center.getBlockZ() + " -> " + found.getBlockX() + "," + found.getBlockY() + "," + found.getBlockZ());
+        return found;
     }
 
     private boolean isWithinArenaBounds(Location location) {

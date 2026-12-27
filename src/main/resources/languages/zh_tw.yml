@@ -388,7 +388,7 @@ rules:
     name: '<gold>樂魂挽具'
     tier: '<gray>目前: <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>本隊已綁定 <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>下一階: <yellow>{1}'
+    next: '<gray>下一階: <yellow>{0}'
     need-template: '<gray>首次綁定需要 1 個挽具範本'
     locked: '<red>挽具不可拆卸或替換'
     not-yours: '<red>這不是你們隊伍的樂魂'

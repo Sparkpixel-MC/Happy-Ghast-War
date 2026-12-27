@@ -30,13 +30,13 @@ public class Language {
                 main.saveResource("languages/"+name,false);
             }
             config = YamlConfiguration.loadConfiguration(file);
+            mergeDefaults();
             config.save(file);
             logger.info("Successfully loaded language " + name);
         } catch (IOException e) {
             logger.severe("Failed to load language "+name);
             throw new RuntimeException(e);
         }
-
     }
 
     public File getFile() {
@@ -53,10 +53,37 @@ public class Language {
         }
         try {
             config.load(file);
+            mergeDefaults();
             logger.info("Successfully reloaded language " + name);
         } catch (InvalidConfigurationException | IOException e) {
             logger.severe("Failed to reload language "+name);
             throw new RuntimeException(e);
+        }
+    }
+
+    /** Add keys that exist in the bundled language file but are missing from the server's copy (never overwrites existing values) */
+    private void mergeDefaults() {
+        try (java.io.InputStream in = main.getResource("languages/" + name)) {
+            if (in == null) {
+                return;
+            }
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            boolean changed = false;
+            for (String key : defaults.getKeys(true)) {
+                if (defaults.isConfigurationSection(key)) {
+                    continue;
+                }
+                if (!config.contains(key)) {
+                    config.set(key, defaults.get(key));
+                    changed = true;
+                }
+            }
+            if (changed) {
+                config.save(file);
+            }
+        } catch (IOException e) {
+            logger.warning("Failed to merge default language keys into " + name + ": " + e.getMessage());
         }
     }
 

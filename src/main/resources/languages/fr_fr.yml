@@ -385,7 +385,7 @@ rules:
     name: '<gold>Harnais du ghast'
     tier: '<gray>Actuel : <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>Liaisons de l''équipe <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>Suivant : <yellow>{1}'
+    next: '<gray>Suivant : <yellow>{0}'
     need-template: '<gray>La première liaison nécessite 1 modèle de harnais'
     locked: '<red>Le harnais ne peut pas être retiré ni remplacé'
     not-yours: '<red>Ce ghast n''est pas celui de votre équipe'

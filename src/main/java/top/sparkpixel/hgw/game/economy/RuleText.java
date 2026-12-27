@@ -72,7 +72,10 @@ public final class RuleText {
     }
 
     public static Component templateName(Language language, TemplateType type) {
-        return line(language, "template." + type.id());
+        if (type == null) {
+            return Component.text("-");
+        }
+        return line(language, "template." + type.id() + ".name");
     }
 
     public static Component uniqueName(Language language, UniqueItem item) {

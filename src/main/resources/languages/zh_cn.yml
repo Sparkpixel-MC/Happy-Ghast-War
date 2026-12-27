@@ -393,7 +393,7 @@ rules:
     name: '<gold>乐魂挽具'
     tier: '<gray>当前: <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>本队已绑定 <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>下一档: <yellow>{1}'
+    next: '<gray>下一档: <yellow>{0}'
     need-template: '<gray>首次绑定需要 1 个挽具模板'
     locked: '<red>挽具不可拆卸或替换'
     not-yours: '<red>这不是你们队伍的乐魂'

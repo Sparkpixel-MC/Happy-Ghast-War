@@ -54,17 +54,21 @@ public final class ResourceTable {
         put(table, "IRON_INGOT", 2, base, "IRON_ORE", "DEEPSLATE_IRON_ORE");
         put(table, "COPPER_INGOT", 2, base, "COPPER_ORE", "DEEPSLATE_COPPER_ORE");
         put(table, "GOLD_INGOT", 2, base, "GOLD_ORE", "DEEPSLATE_GOLD_ORE", "NETHER_GOLD_ORE");
-        put(table, "REDSTONE", 4, base, "REDSTONE_ORE", "DEEPSLATE_REDSTONE_ORE");
         put(table, "LAPIS_LAZULI", 4, base, "LAPIS_ORE", "DEEPSLATE_LAPIS_ORE");
-        put(table, "QUARTZ", 2, base, "NETHER_QUARTZ_ORE");
         put(table, "IRON_INGOT", 6, base, "RAW_IRON_BLOCK");
         put(table, "COPPER_INGOT", 6, base, "RAW_COPPER_BLOCK");
         put(table, "GOLD_INGOT", 6, base, "RAW_GOLD_BLOCK");
+        // Storage blocks are mineable as well (9 items each)
+        put(table, "COAL", 9, base, "COAL_BLOCK");
+        put(table, "IRON_INGOT", 9, base, "IRON_BLOCK");
+        put(table, "COPPER_INGOT", 9, base, "COPPER_BLOCK");
+        put(table, "GOLD_INGOT", 9, base, "GOLD_BLOCK");
+        put(table, "LAPIS_LAZULI", 9, base, "LAPIS_BLOCK");
         put(table, "OAK_LOG", 2, base, "OAK_LOG", "SPRUCE_LOG", "BIRCH_LOG", "JUNGLE_LOG", "ACACIA_LOG",
                 "DARK_OAK_LOG", "MANGROVE_LOG", "CHERRY_LOG", "PALE_OAK_LOG");
         // Match resources from Rules §6.1: emerald respawns fast, diamond medium, heavy core slow, wind charge at wind mining nodes
-        put(table, "EMERALD", 1, RESPAWN_EMERALD, "EMERALD_ORE", "DEEPSLATE_EMERALD_ORE");
-        put(table, "DIAMOND", 1, RESPAWN_DIAMOND, "DIAMOND_ORE", "DEEPSLATE_DIAMOND_ORE");
+        put(table, "EMERALD", 1, RESPAWN_EMERALD, "EMERALD_ORE", "DEEPSLATE_EMERALD_ORE", "EMERALD_BLOCK");
+        put(table, "DIAMOND", 1, RESPAWN_DIAMOND, "DIAMOND_ORE", "DEEPSLATE_DIAMOND_ORE", "DIAMOND_BLOCK");
         put(table, "HEAVY_CORE", 1, RESPAWN_HEAVY_CORE, "ANCIENT_DEBRIS");
         put(table, "WIND_CHARGE", 2, RESPAWN_WIND, "AMETHYST_BLOCK");
         if (overrides != null) {

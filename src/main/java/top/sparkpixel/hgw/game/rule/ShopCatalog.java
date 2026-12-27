@@ -56,13 +56,13 @@ public final class ShopCatalog {
         items.add(new ShopItem("iron_chestplate", Category.EQUIPMENT, "IRON_CHESTPLATE", Cost.parse("5I")));
         items.add(new ShopItem("iron_leggings", Category.EQUIPMENT, "IRON_LEGGINGS", Cost.parse("4I")));
         items.add(new ShopItem("iron_boots", Category.EQUIPMENT, "IRON_BOOTS", Cost.parse("3I")));
-        items.add(new ShopItem("mace", Category.EQUIPMENT, "MACE", Cost.parse("10I+15C")));
+        items.add(new ShopItem("mace", Category.EQUIPMENT, "MACE", Cost.parse("15I+20C")));
 
-        items.add(new ShopItem("diamond", Category.MATERIAL, "DIAMOND", Cost.parse("8I+8C")));
-        items.add(new ShopItem("heavy_core", Category.MATERIAL, "HEAVY_CORE", Cost.parse("15I+15C+10W")));
-        items.add(new ShopItem("wind_charge", Category.MATERIAL, "WIND_CHARGE", Cost.parse("10W+10C")));
-        items.add(new ShopItem("netherite_ingot", Category.MATERIAL, "NETHERITE_INGOT", Cost.parse("15I+15C+15W")));
-        items.add(new ShopItem("template_shard", Category.MATERIAL, "AMETHYST_SHARD", Cost.parse("5W+5C+5I")));
+        items.add(new ShopItem("diamond", Category.MATERIAL, "DIAMOND", Cost.parse("4I+4C")));
+        items.add(new ShopItem("heavy_core", Category.MATERIAL, "HEAVY_CORE", Cost.parse("8I+10C")));
+        items.add(new ShopItem("wind_charge", Category.MATERIAL, "WIND_CHARGE", Cost.parse("5W+5C")));
+        items.add(new ShopItem("netherite_ingot", Category.MATERIAL, "NETHERITE_INGOT", Cost.parse("12I+12C+10W")));
+        items.add(new ShopItem("template_shard", Category.MATERIAL, "AMETHYST_SHARD", Cost.parse("4W+4C+4I")));
         // Arrow bundle (16 arrows per purchase): bows / crossbows need ammunition
         items.add(new ShopItem("arrow", Category.MATERIAL, "ARROW", Cost.parse("1W")));
 

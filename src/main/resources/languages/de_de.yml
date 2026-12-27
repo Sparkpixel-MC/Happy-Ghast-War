@@ -385,7 +385,7 @@ rules:
     name: '<gold>Ghast-Geschirr'
     tier: '<gray>Aktuell: <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>Team-Bindungen <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>Nächste Stufe: <yellow>{1}'
+    next: '<gray>Nächste Stufe: <yellow>{0}'
     need-template: '<gray>Die erste Bindung braucht 1 Geschirr-Vorlage'
     locked: '<red>Das Geschirr kann nicht abgenommen oder getauscht werden'
     not-yours: '<red>Das ist nicht euer Ghast'

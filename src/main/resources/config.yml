@@ -2,6 +2,8 @@
 serverIp: 'ngup.eu.org'
 # Default server language
 language: 'zh_cn.yml'
+# true = each player sees the language matching their client locale when available; false = everyone sees the default server language
+language-follow-client: true
 # SlimeWorld world file directory (where .slime files are stored)
 # Relative paths are resolved against the server root; defaults to slime_worlds (SlimeWorldManager's default directory)
 slime-worlds-folder: 'slime_worlds'

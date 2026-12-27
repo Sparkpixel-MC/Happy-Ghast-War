@@ -610,7 +610,7 @@ public final class HappyGhastWar extends JavaPlugin {
      * Non-player contexts such as console/placeholders also get the default language when null is passed.
      */
     public Language getLanguage(Player player) {
-        if (player == null) {
+        if (player == null || !getConfig().getBoolean("language-follow-client", true)) {
             return language;
         }
         // Paper 1.21.11: Player#getLocale() is deprecated; use locale(), which returns a Locale

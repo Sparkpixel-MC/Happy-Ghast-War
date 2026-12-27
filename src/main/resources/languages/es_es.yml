@@ -385,7 +385,7 @@ rules:
     name: '<gold>Arnés del ghast'
     tier: '<gray>Actual: <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>Vínculos del equipo <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>Siguiente: <yellow>{1}'
+    next: '<gray>Siguiente: <yellow>{0}'
     need-template: '<gray>El primer vínculo necesita 1 plantilla de arnés'
     locked: '<red>El arnés no se puede quitar ni cambiar'
     not-yours: '<red>Este ghast no es de tu equipo'

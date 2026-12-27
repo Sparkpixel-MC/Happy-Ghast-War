@@ -394,7 +394,7 @@ rules:
     name: '<gold>Ghast Harness'
     tier: '<gray>Current: <yellow>T{0} <dark_gray>({1})'
     bindings: '<gray>Team bindings <yellow>{0}<gray>/<yellow>{1}'
-    next: '<gray>Next: <yellow>{1}'
+    next: '<gray>Next: <yellow>{0}'
     need-template: '<gray>The first binding needs 1 Harness Template'
     locked: '<red>The harness cannot be removed or swapped'
     not-yours: '<red>This is not your team''s ghast'

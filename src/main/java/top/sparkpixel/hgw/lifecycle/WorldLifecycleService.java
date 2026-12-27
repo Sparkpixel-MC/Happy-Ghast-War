@@ -79,6 +79,18 @@ public final class WorldLifecycleService {
         }
         this.templateLoader = new FileLoader(templateFolder);
         this.api = AdvancedSlimePaperAPI.instance();
+        // Remove leftover runtime copies from an unclean shutdown
+        File runtimeDir = new File(plugin.getDataFolder(), "runtime");
+        File[] leftovers = runtimeDir.listFiles((dir, name) -> name.endsWith(".slime"));
+        if (leftovers != null) {
+            for (File leftover : leftovers) {
+                try {
+                    Files.deleteIfExists(leftover.toPath());
+                } catch (IOException e) {
+                    plugin.getLogger().warning("Failed to delete leftover runtime copy " + leftover.getName() + ": " + e.getMessage());
+                }
+            }
+        }
     }
 
     public File getTemplateFolder() {
@@ -138,9 +150,9 @@ public final class WorldLifecycleService {
         return lastTemplateWriteMillis;
     }
 
-    /** Open from the template of the same name */
+    /** Open from a fresh runtime copy of the template of the same name */
     public CompletableFuture<World> open(String worldName) {
-        return load(worldName, () -> readTemplate(worldName), worldName);
+        return load(worldName, () -> readRuntimeCopy(worldName), worldName);
     }
 
     /**
@@ -149,6 +161,98 @@ public final class WorldLifecycleService {
      */
     public CompletableFuture<World> openClone(String templateName, String targetName) {
         return load(targetName, () -> readTemplate(templateName).clone(targetName), templateName);
+    }
+
+    /** Runtime copies created for live arena worlds (worldName -> copy file); deleted when the world closes */
+    private final Map<String, File> runtimeCopies = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Template fingerprint (mtime + size) seen at the previous open, to detect unexpected modifications while running */
+    private final Map<String, String> templateFingerprints = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Copy the template file to a disposable runtime file and load the world from that copy.
+     * Every match therefore starts from an untouched copy of the template, and all in-game changes (blocks, chests,
+     * entities, even if ASP were to save the live world) only ever touch the runtime copy, which is deleted on close.
+     */
+    private SlimeWorld readRuntimeCopy(String worldName) throws Exception {
+        File template = new File(templateFolder, worldName + ".slime");
+        if (!template.isFile()) {
+            throw new java.io.FileNotFoundException("Slime template not found: " + template.getAbsolutePath());
+        }
+        String fingerprint = template.length() + ":" + template.lastModified();
+        String previousFingerprint = templateFingerprints.put(worldName, fingerprint);
+        if (previousFingerprint != null && !previousFingerprint.equals(fingerprint)) {
+            plugin.getLogger().severe("[HGW] Template " + template.getName() + " was modified while the plugin was running ("
+                    + previousFingerprint + " -> " + fingerprint + "); only an explicit backup/endedit should write templates!");
+        }
+        File runtimeDir = new File(plugin.getDataFolder(), "runtime");
+        if (!runtimeDir.isDirectory() && !runtimeDir.mkdirs()) {
+            throw new IOException("Cannot create runtime world folder: " + runtimeDir.getAbsolutePath());
+        }
+        File copy = new File(runtimeDir, worldName + "_running_" + System.currentTimeMillis()
+                + "_" + Long.toHexString(System.nanoTime()) + ".slime");
+        Files.copy(template.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        File previous = runtimeCopies.put(worldName, copy);
+        if (previous != null && !previous.equals(copy)) {
+            Files.deleteIfExists(previous.toPath());
+        }
+        plugin.getLogger().info("[HGW] Loading fresh runtime copy " + copy.getName() + " from template "
+                + template.getName() + " (size=" + template.length() + ", modified=" + template.lastModified() + ")");
+        return api.readWorld(new RuntimeCopyLoader(copy, worldName), worldName, false, new SlimePropertyMap());
+    }
+
+    /** Delete the disposable runtime copy of a world (after unload or on load failure) */
+    private void cleanupRuntimeCopy(String worldName) {
+        File copy = runtimeCopies.remove(worldName);
+        if (copy == null) {
+            return;
+        }
+        try {
+            boolean deleted = Files.deleteIfExists(copy.toPath());
+            plugin.getLogger().info("[HGW] Deleted runtime copy " + copy.getName() + (deleted ? "" : " (already gone)"));
+        } catch (IOException e) {
+            plugin.getLogger().warning("Failed to delete runtime world copy " + copy.getAbsolutePath() + ": " + e.getMessage());
+        }
+    }
+
+    /** Slime loader backed by a single disposable copy file; never touches the template directory */
+    private static final class RuntimeCopyLoader implements SlimeLoader {
+        private final File file;
+        private final String worldName;
+
+        RuntimeCopyLoader(File file, String worldName) {
+            this.file = file;
+            this.worldName = worldName;
+        }
+
+        @Override
+        public byte[] readWorld(String name) throws com.infernalsuite.asp.api.exceptions.UnknownWorldException, IOException {
+            if (!file.isFile()) {
+                throw new com.infernalsuite.asp.api.exceptions.UnknownWorldException(name);
+            }
+            return Files.readAllBytes(file.toPath());
+        }
+
+        @Override
+        public boolean worldExists(String name) {
+            return file.isFile();
+        }
+
+        @Override
+        public List<String> listWorlds() {
+            return file.isFile() ? List.of(worldName) : List.of();
+        }
+
+        @Override
+        public void saveWorld(String name, byte[] serializedWorld) throws IOException {
+            Files.write(file.toPath(), serializedWorld);
+        }
+
+        @Override
+        public void deleteWorld(String name) throws com.infernalsuite.asp.api.exceptions.UnknownWorldException, IOException {
+            if (!Files.deleteIfExists(file.toPath())) {
+                throw new com.infernalsuite.asp.api.exceptions.UnknownWorldException(name);
+            }
+        }
     }
 
     /**
@@ -286,13 +390,16 @@ public final class WorldLifecycleService {
         epochs.put(targetName, epoch);
         phases.put(targetName, Phase.OPENING);
 
-        // A world of the same name is already loaded elsewhere (bukkit.yml / another plugin / not unloaded last time): adopt it directly
+        // A world of the same name is already loaded elsewhere (another plugin / not unloaded last time):
+        // never reuse it (it may carry old blocks/chests) — force-unload it and load a fresh template copy instead
         World existing = Bukkit.getWorld(targetName);
         if (existing != null) {
-            plugin.getLogger().warning("World " + targetName + " is already loaded outside this plugin; adopting it.");
-            adopt(targetName, null, existing);
-            future.complete(existing);
-            return future;
+            plugin.getLogger().warning("World " + targetName + " is already loaded outside this plugin; forcing unload before loading a fresh template copy.");
+            Bukkit.unloadWorld(existing, false);
+            if (Bukkit.getWorld(targetName) != null) {
+                fail(targetName, future, "World " + targetName + " is already loaded and could not be unloaded", null);
+                return future;
+            }
         }
 
         try {
@@ -361,6 +468,7 @@ public final class WorldLifecycleService {
         }
         phases.put(targetName, Phase.CLOSED);
         openWorlds.remove(targetName);
+        cleanupRuntimeCopy(targetName);
         future.completeExceptionally(cause == null ? new IllegalStateException(message) : cause);
     }
 
@@ -370,5 +478,6 @@ public final class WorldLifecycleService {
         // Invalidate loads still reading asynchronously: when the read finishes, finish() sees the epoch mismatch and cancels,
         // preventing the world from being reopened by a late callback after close()/forceReset.
         epochs.remove(worldName);
+        cleanupRuntimeCopy(worldName);
     }
 }
